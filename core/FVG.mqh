@@ -146,7 +146,7 @@ public:
    }
 
    // Returns nearest unfilled FVG entry (midpoint) matching direction, 0 if none
-   double NearestEntry(ENUM_FVG_TYPE direction)
+   double NearestEntry(ENUM_FVG_TYPE direction, datetime afterTime = 0)
    {
       double best  = 0;
       double price = iClose(m_symbol, m_tf, 1);
@@ -154,17 +154,17 @@ public:
 
       for(int i = 0; i < m_count; i++)
       {
-         if(m_fvgs[i].filled || m_fvgs[i].type != direction) continue;
+         if(m_fvgs[i].filled || m_fvgs[i].type != direction || m_fvgs[i].time < afterTime) continue;
          double d = MathAbs(m_fvgs[i].midpoint - price);
          if(d < dist) { dist = d; best = m_fvgs[i].midpoint; }
       }
       return best;
    }
 
-   bool HasActiveFVG(ENUM_FVG_TYPE direction)
+   bool HasActiveFVG(ENUM_FVG_TYPE direction, datetime afterTime = 0)
    {
       for(int i = 0; i < m_count; i++)
-         if(!m_fvgs[i].filled && m_fvgs[i].type == direction) return true;
+         if(!m_fvgs[i].filled && m_fvgs[i].type == direction && m_fvgs[i].time >= afterTime) return true;
       return false;
    }
 

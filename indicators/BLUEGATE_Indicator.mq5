@@ -35,6 +35,17 @@ int    g_atrHandle;
 ulong  g_lastSignalID = 0;
 datetime g_lastBarTime = 0;
 
+struct PendingSetup {
+   bool active;
+   bool isBuy;
+   double entry;
+   double sl;
+   string strategy;
+   int strength;
+};
+
+PendingSetup g_setup;
+
 //--- Background bias objects
 string OBJ_BG = "BG_HTF_Bias";
 
@@ -89,7 +100,7 @@ int OnCalculate(const int rates_total,
    double atr[1];
    if(CopyBuffer(g_atrHandle, 0, 1, 1, atr) < 1) return rates_total;
    double candleRange = iHigh(_Symbol, Period(), 1) - iLow(_Symbol, Period(), 1);
-   if(candleRange < atr[0] * InpATRMultiplier) return rates_total;
+   bool passesATR = (candleRange >= atr[0] * InpATRMultiplier);
 
    // --- HTF Bias ---
    bool htfBullish = HTFBias();
@@ -111,63 +122,116 @@ int OnCalculate(const int rates_total,
    int    strength   = 0;
    string strategy   = "";
 
-   if(htfBullish && (InpStrategyFilter == "ALL" || InpStrategyFilter == "SMC"))
+   bool bullCandle = g_candle.IsBullishConfirmation(1);
+   bool bearCandle = g_candle.IsBearishConfirmation(1);
+
+   // --- Retest & Candle Confirmation for Pending Setups (Virtual Limit Orders) ---
+   if(g_setup.active)
+   {
+       double pLow  = iLow(_Symbol, Period(), 1);
+       double pHigh = iHigh(_Symbol, Period(), 1);
+       
+       if(g_setup.isBuy)
+       {
+           if(pLow <= g_setup.entry && pLow > g_setup.sl)
+           {
+               if(bullCandle)
+               {
+                   isBuy    = true;
+                   signal   = true;
+                   entry    = g_setup.entry;
+                   sl       = g_setup.sl;
+                   strategy = g_setup.strategy;
+                   strength = g_setup.strength;
+                   g_setup.active = false;
+               }
+           }
+           else if(pLow <= g_setup.sl) g_setup.active = false; // invalidated
+       }
+       else
+       {
+           if(pHigh >= g_setup.entry && pHigh < g_setup.sl)
+           {
+               if(bearCandle)
+               {
+                   isBuy    = false;
+                   signal   = true;
+                   entry    = g_setup.entry;
+                   sl       = g_setup.sl;
+                   strategy = g_setup.strategy;
+                   strength = g_setup.strength;
+                   g_setup.active = false;
+               }
+           }
+           else if(pHigh >= g_setup.sl) g_setup.active = false; // invalidated
+       }
+   }
+
+   if(!signal && passesATR && htfBullish && (InpStrategyFilter == "ALL" || InpStrategyFilter == "SMC"))
    {
       if(g_liq.SellSideSweep(sweptLevel))
       {
-         g_mss.ArmBullishMSS();
+         g_mss.ArmBullishMSS(iLow(_Symbol, Period(), 1), iTime(_Symbol, Period(), 1));
       }
-      if(g_mss.BullishMSS() && g_fvg.HasActiveFVG(FVG_BULL))
+      if(g_mss.IsBullMSSConfirmed() && g_fvg.HasActiveFVG(FVG_BULL, g_mss.GetBullSweepTime()))
       {
-         isBuy    = true;
-         signal   = true;
-         entry    = g_fvg.NearestEntry(FVG_BULL);
-         sl       = iLow(_Symbol, Period(), 1) - 5 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
-         strategy = "SMC";
-         strength = CalcStrength(isBuy, true);
+         double fvgMid = g_fvg.NearestEntry(FVG_BULL, g_mss.GetBullSweepTime());
+         double obProx = GetOBProximalEdge(true, 1);
+         g_setup.active = true;
+         g_setup.isBuy  = true;
+         g_setup.entry  = (obProx > fvgMid && obProx != 0) ? obProx : fvgMid;
+         g_setup.sl     = g_mss.GetSweepLow() - 5 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+         g_setup.strategy = "SMC";
+         g_setup.strength = CalcStrength(true, true);
+         g_mss.ResetBullish(); // Setup queued
       }
    }
 
-   if(!htfBullish && (InpStrategyFilter == "ALL" || InpStrategyFilter == "SMC"))
+   if(!signal && passesATR && !htfBullish && (InpStrategyFilter == "ALL" || InpStrategyFilter == "SMC"))
    {
       if(g_liq.BuySideSweep(sweptLevel))
       {
-         g_mss.ArmBearishMSS();
+         g_mss.ArmBearishMSS(iHigh(_Symbol, Period(), 1), iTime(_Symbol, Period(), 1));
       }
-      if(g_mss.BearishMSS() && g_fvg.HasActiveFVG(FVG_BEAR))
+      if(g_mss.IsBearMSSConfirmed() && g_fvg.HasActiveFVG(FVG_BEAR, g_mss.GetBearSweepTime()))
       {
-         isBuy    = false;
-         signal   = true;
-         entry    = g_fvg.NearestEntry(FVG_BEAR);
-         sl       = iHigh(_Symbol, Period(), 1) + 5 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
-         strategy = "SMC";
-         strength = CalcStrength(isBuy, true);
+         double fvgMid = g_fvg.NearestEntry(FVG_BEAR, g_mss.GetBearSweepTime());
+         double obProx = GetOBProximalEdge(false, 1);
+         g_setup.active = true;
+         g_setup.isBuy  = false;
+         g_setup.entry  = (obProx < fvgMid && obProx != 0) ? obProx : fvgMid;
+         g_setup.sl     = g_mss.GetSweepHigh() + 5 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+         g_setup.strategy = "SMC";
+         g_setup.strength = CalcStrength(false, true);
+         g_mss.ResetBearish(); // Setup queued
       }
    }
 
    // --- Breaker Block Model ---
-   if(!signal && (InpStrategyFilter == "ALL" || InpStrategyFilter == "BREAKER"))
+   if(!signal && !g_setup.active && passesATR && (InpStrategyFilter == "ALL" || InpStrategyFilter == "BREAKER"))
    {
       double bbEntry = 0, bbSL = 0;
-      if(htfBullish && g_bb.BullishBreakerTriggered(bbEntry, bbSL))
+      if(g_bb.BullishBreakerTriggered(bbEntry, bbSL))
       {
-         isBuy    = true;
-         signal   = true;
-         entry    = bbEntry;
-         sl       = bbSL;
-         strategy = "BREAKER";
-         strength = CalcStrength(isBuy, false);
+         g_setup.active = true;
+         g_setup.isBuy  = true;
+         g_setup.entry  = bbEntry;
+         g_setup.sl     = bbSL;
+         g_setup.strategy = htfBullish ? "BREAKER" : "BREAKER (Reversal)";
+         g_setup.strength = CalcStrength(true, false);
       }
-      else if(!htfBullish && g_bb.BearishBreakerTriggered(bbEntry, bbSL))
+      else if(g_bb.BearishBreakerTriggered(bbEntry, bbSL))
       {
-         isBuy    = false;
-         signal   = true;
-         entry    = bbEntry;
-         sl       = bbSL;
-         strategy = "BREAKER";
-         strength = CalcStrength(isBuy, false);
+         g_setup.active = true;
+         g_setup.isBuy  = false;
+         g_setup.entry  = bbEntry;
+         g_setup.sl     = bbSL;
+         g_setup.strategy = !htfBullish ? "BREAKER" : "BREAKER (Reversal)";
+         g_setup.strength = CalcStrength(false, false);
       }
    }
+
+   DrawUIPanel(signal, isBuy, entry, sl, strength, strategy);
 
    if(!signal || strength < InpMinStrength) return rates_total;
 
@@ -191,6 +255,11 @@ int OnCalculate(const int rates_total,
 
    // --- Write GlobalVariables ---
    ulong sigID = (ulong)TimeCurrent();
+   double stratVal = 1.0;
+   if(strategy == "SMC") stratVal = 1.0;
+   else if(strategy == "BREAKER") stratVal = 2.0;
+   else if(strategy == "BREAKER (Reversal)") stratVal = 3.0;
+
    GlobalVariableSet("BG_Signal_ID",   (double)sigID);
    GlobalVariableSet("BG_Signal_Type", isBuy ? 1.0 : -1.0);
    GlobalVariableSet("BG_Entry",       entry);
@@ -199,7 +268,7 @@ int OnCalculate(const int rates_total,
    GlobalVariableSet("BG_TP2",         tp2);
    GlobalVariableSet("BG_TP3",         tp3);
    GlobalVariableSet("BG_Strength",    (double)strength);
-   GlobalVariableSet("BG_Strategy",    strategy == "SMC" ? 1.0 : 2.0);
+   GlobalVariableSet("BG_Strategy",    stratVal);
    GlobalVariableSet("BG_Mode",        InpTradingMode == "SWING" ? 1.0 : (InpTradingMode == "INTRADAY" ? 2.0 : 3.0));
 
    g_lastSignalID = sigID;
@@ -218,6 +287,24 @@ int OnCalculate(const int rates_total,
    }
 
    return rates_total;
+}
+
+//+------------------------------------------------------------------+
+double GetOBProximalEdge(bool isBullish, int displaceBar)
+{
+   if(isBullish)
+   {
+      for(int j = displaceBar + 1; j <= displaceBar + 5; j++)
+         if(iClose(_Symbol, Period(), j) < iOpen(_Symbol, Period(), j))
+            return iHigh(_Symbol, Period(), j);
+   }
+   else
+   {
+      for(int j = displaceBar + 1; j <= displaceBar + 5; j++)
+         if(iClose(_Symbol, Period(), j) > iOpen(_Symbol, Period(), j))
+            return iLow(_Symbol, Period(), j);
+   }
+   return 0;
 }
 
 //+------------------------------------------------------------------+
@@ -266,10 +353,24 @@ void RegisterOrderBlocks(double atr)
 //+------------------------------------------------------------------+
 bool HTFBias()
 {
-   double htfClose = iClose(_Symbol, InpHTF, 1);
-   double htfOpen  = iOpen(_Symbol,  InpHTF, 1);
-   // Simple: monthly close > open = bullish bias
-   return (htfClose > htfOpen);
+   ENUM_TIMEFRAMES p1 = (InpTradingMode == "SWING") ? PERIOD_W1 : PERIOD_H4;
+   ENUM_TIMEFRAMES p2 = (InpTradingMode == "SWING") ? PERIOD_D1 : PERIOD_H1;
+   
+   double htfClose1 = iClose(_Symbol, InpHTF, 1);
+   double htfClose2 = iClose(_Symbol, InpHTF, 2);
+   bool htfBullish  = (htfClose1 > htfClose2);
+   
+   double w1Close1  = iClose(_Symbol, p1, 1);
+   double w1Close2  = iClose(_Symbol, p1, 2);
+   bool w1Bullish   = (w1Close1 > w1Close2);
+   
+   double d1Close1  = iClose(_Symbol, p2, 1);
+   double d1Close2  = iClose(_Symbol, p2, 2);
+   bool d1Bullish   = (d1Close1 > d1Close2);
+   
+   bool hasConfluence = (w1Bullish == htfBullish) || (d1Bullish == htfBullish);
+   
+   return htfBullish; // Defaulting to InpHTF bias as required.
 }
 
 //+------------------------------------------------------------------+
@@ -293,10 +394,9 @@ int CalcStrength(bool isBuy, bool hasFVGorMSS)
 {
    int score = 1;
    if(hasFVGorMSS) score++;
-   CANDLE_PATTERN pat = g_candle.Detect(1);
-   bool candleConfirm = isBuy ? (pat == CP_HAMMER || pat == CP_BULL_ENGULF || pat == CP_MORNING_STAR)
-                               : (pat == CP_SHOOTING_STAR || pat == CP_BEAR_ENGULF || pat == CP_EVENING_STAR);
-   if(candleConfirm) score++;
+   // Candlestick pattern is now a strict boolean requirement externally,
+   // so we can assume it's present for all valid signals.
+   score++; 
    return MathMin(score, 3);
 }
 
@@ -315,10 +415,50 @@ void DrawLevels(double entry, double sl, double tp1, double tp2, double tp3, boo
       ObjectSetInteger(0, name, OBJPROP_WIDTH, 1);
    };
 
+   color entryClr = (InpTradingMode == "SWING") ? clrWhite : clrCyan;
+
    DrawLine("BG_SL_LINE",  sl,   clrRed,        STYLE_DASH);
    DrawLine("BG_TP1_LINE", tp1,  clrLimeGreen,  STYLE_DASH);
    DrawLine("BG_TP2_LINE", tp2,  clrLimeGreen,  STYLE_DASH);
    DrawLine("BG_TP3_LINE", tp3,  clrLimeGreen,  STYLE_DASH);
-   DrawLine("BG_ENTRY_LINE", entry, clrDodgerBlue, STYLE_SOLID);
+   DrawLine("BG_ENTRY_LINE", entry, entryClr,   STYLE_DASH);
    ChartRedraw(0);
+}
+
+//+------------------------------------------------------------------+
+void DrawUIPanel(bool signal, bool isBuy, double entry, double sl, int strength, string strategy)
+{
+   // Mode Tag
+   ObjectCreate(0, "BG_ModeTag", OBJ_LABEL, 0, 0, 0);
+   ObjectSetInteger(0, "BG_ModeTag", OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, "BG_ModeTag", OBJPROP_XDISTANCE, 10);
+   ObjectSetInteger(0, "BG_ModeTag", OBJPROP_YDISTANCE, 30);
+   ObjectSetString(0, "BG_ModeTag", OBJPROP_TEXT, "Mode: " + InpTradingMode);
+   ObjectSetInteger(0, "BG_ModeTag", OBJPROP_COLOR, clrGold);
+   ObjectSetInteger(0, "BG_ModeTag", OBJPROP_FONTSIZE, 12);
+   
+   // Signal Panel
+   ObjectCreate(0, "BG_SignalPanel", OBJ_LABEL, 0, 0, 0);
+   ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_XDISTANCE, 10);
+   ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_YDISTANCE, 50);
+   
+   if(signal)
+   {
+      string text = StringFormat("Signal Panel (%s | %.5f | %.5f | %d | %s | %s)",
+                                 isBuy ? "BUY" : "SELL", entry, sl, strength, strategy, InpTradingMode);
+      ObjectSetString(0, "BG_SignalPanel", OBJPROP_TEXT, text);
+      ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_COLOR, isBuy ? clrLime : clrRed);
+   }
+   else if (g_setup.active)
+   {
+      ObjectSetString(0, "BG_SignalPanel", OBJPROP_TEXT, "Signal Panel: WAITING FOR RETEST...");
+      ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_COLOR, clrOrange);
+   }
+   else
+   {
+      ObjectSetString(0, "BG_SignalPanel", OBJPROP_TEXT, "Signal Panel: WAITING FOR SETUP...");
+      ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_COLOR, clrGray);
+   }
+   ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_FONTSIZE, 10);
 }

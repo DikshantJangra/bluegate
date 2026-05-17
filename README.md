@@ -2,7 +2,7 @@
 
 An advanced, high-performance algorithmic trading suite for MetaTrader 5 (MT5), designed for precision, execution efficiency, and robustness across multiple currency pairs, synthetics, and indices.
 
-## 🚀 Architecture Overview
+## Architecture Overview
 
 BLUEGATE AI implements a decoupled, signal-driven architecture to maximize execution speed and maintainability:
 
@@ -14,7 +14,7 @@ BLUEGATE AI implements a decoupled, signal-driven architecture to maximize execu
    - `BG_Entry`, `BG_SL`, `BG_TP1`, `BG_TP2`, `BG_TP3`
    - `BG_Strength`, `BG_Strategy`, `BG_Mode`
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```
 BLUEGATE/
@@ -25,7 +25,7 @@ BLUEGATE/
 └── reports/       — Backtesting reports and performance logs
 ```
 
-## 🛠️ Core Modules (`core/`)
+## Core Modules (`core/`)
 
 - **SwingStructure**: Advanced swing high/swing low detection for market structure parsing.
 - **MSS**: Market Structure Shift validation and confirmation.
@@ -34,13 +34,15 @@ BLUEGATE/
 - **BreakerBlock**: Identification and management of breaker blocks.
 - **CandleFilter**: Trend filters and noise reduction algorithms.
 
-## 🌐 Supported Asset Classes & Pair Universe
+## Supported Asset Classes & Pair Universe
 
 Fully optimized presets (`.set` files) are provided in the `/sets` directory for major pairs, indices, and synthetics:
+
 - **Forex**: EURUSD, GBPUSD, USDJPY, USDCHF, AUDUSD, NZDUSD, USDCAD, EURJPY, GBPJPY
 - **Metals**: XAUUSD, XAGUSD
 - **Indices**: US30, NAS100, SP500
 - **Synthetics**: Vol10, Vol25, Step Index, Boom 1000, and more.
 
 ---
+
 *Developed with a focus on simplicity, execution speed, and rigorous backtesting.*

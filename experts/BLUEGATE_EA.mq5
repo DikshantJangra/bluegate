@@ -38,6 +38,11 @@ int OnInit()
    g_trade.SetExpertMagicNumber(InpMagicNumber);
    g_trade.SetDeviationInPoints(10);
    g_trade.SetTypeFilling(ORDER_FILLING_IOC);
+   
+   // Prevent Ghost Trades by syncing to latest known signal on boot
+   if(GlobalVariableCheck("BG_Signal_ID"))
+      g_lastSignalID = (ulong)GlobalVariableGet("BG_Signal_ID");
+      
    return INIT_SUCCEEDED;
 }
 
@@ -51,6 +56,7 @@ void OnTick()
    if(!GlobalVariableCheck("BG_Signal_ID")) return;
 
    ulong sigID    = (ulong)GlobalVariableGet("BG_Signal_ID");
+   if(TimeCurrent() - (datetime)sigID > ExpirySeconds()) goto ManageExisting;
    if(sigID == g_lastSignalID) goto ManageExisting;
 
    {
@@ -77,15 +83,34 @@ void OnTick()
       double lots  = CalcLots(entry, sl);
       if(lots <= 0) goto ManageExisting;
 
-      ENUM_ORDER_TYPE otype = isBuy ? ORDER_TYPE_BUY_LIMIT : ORDER_TYPE_SELL_LIMIT;
-      datetime expiry = TimeCurrent() + ExpirySeconds();
+      int stratCode = (int)GlobalVariableGet("BG_Strategy");
+      string stratName = (stratCode == 1) ? "SMC" : ((stratCode == 2) ? "BREAKER" : "BREAKER (Reversal)");
+      string comment = "BG_" + stratName;
 
-      if(g_trade.OrderOpen(_Symbol, otype, lots, 0, entry, sl, tp1, ORDER_TIME_SPECIFIED, expiry, "BLUEGATE"))
+      g_trade.SetTypeTime(ORDER_TIME_SPECIFIED);
+      datetime expiration = TimeCurrent() + ExpirySeconds();
+      double openPrice = entry;
+      bool success = false;
+      
+      if(isBuy)
+      {
+         double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+         openPrice = (ask < entry) ? ask : entry;
+         success = g_trade.BuyLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
+      }
+      else
+      {
+         double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+         openPrice = (bid > entry) ? bid : entry;
+         success = g_trade.SellLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
+      }
+
+      if(success)
       {
          g_pendingTicket = g_trade.ResultOrder();
-         g_lastSignalID  = sigID;
+         g_lastSignalID = sigID;
          Print("BLUEGATE order placed: ", isBuy ? "BUY LIMIT" : "SELL LIMIT",
-               " @ ", entry, " SL:", sl, " TP1:", tp1, " Lots:", lots);
+               " [", stratName, "] @ ", openPrice, " SL:", sl, " TP3:", tp3, " Lots:", lots, " Expiry: ", TimeToString(expiration));
       }
    }
 
@@ -98,19 +123,26 @@ void ManageOpenPositions()
 {
    if(!g_pos.SelectByMagic(_Symbol, InpMagicNumber)) return;
 
-   static ulong  s_ticket  = 0;
-   static double s_initVol = 0;
-   static bool   s_tp1Hit  = false;
-   static bool   s_tp2Hit  = false;
-
    ulong curTicket = g_pos.Ticket();
-   if(curTicket != s_ticket)
+   
+   HistorySelectByPosition(curTicket);
+   double initVol = 0;
+   int partialsTaken = 0;
+   
+   for(int i = 0; i < HistoryDealsTotal(); i++)
    {
-      s_ticket  = curTicket;
-      s_initVol = g_pos.Volume();
-      s_tp1Hit  = false;
-      s_tp2Hit  = false;
+      ulong dealTicket = HistoryDealGetTicket(i);
+      if(HistoryDealGetInteger(dealTicket, DEAL_ENTRY) == DEAL_ENTRY_IN)
+         initVol += HistoryDealGetDouble(dealTicket, DEAL_VOLUME);
+      else if(HistoryDealGetInteger(dealTicket, DEAL_ENTRY) == DEAL_ENTRY_OUT)
+         partialsTaken++;
    }
+   
+   double openVol  = g_pos.Volume();
+   if(initVol == 0) initVol = openVol; // fallback just in case
+   
+   bool s_tp1Hit = (partialsTaken >= 1);
+   bool s_tp2Hit = (partialsTaken >= 2);
 
    double tp1   = GlobalVariableGet("BG_TP1");
    double tp2   = GlobalVariableGet("BG_TP2");
@@ -118,7 +150,6 @@ void ManageOpenPositions()
    double entry = GlobalVariableGet("BG_Entry");
    bool   isBuy = (g_pos.PositionType() == POSITION_TYPE_BUY);
    double curPrice = isBuy ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
-   double openVol  = g_pos.Volume();
    double minLot   = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
    double lotStep  = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
 
@@ -127,18 +158,17 @@ void ManageOpenPositions()
 
    if(!s_tp1Hit && tp1Reached)
    {
-      double closeVol = MathMax(MathFloor(s_initVol * 0.33 / lotStep) * lotStep, minLot);
+      double closeVol = MathMax(MathFloor(initVol * 0.33 / lotStep) * lotStep, minLot);
       if(closeVol < openVol && g_trade.PositionClosePartial(curTicket, closeVol))
       {
          g_trade.PositionModify(curTicket, entry, tp3); // SL→breakeven, TP→TP3
-         s_tp1Hit = true;
       }
    }
    else if(s_tp1Hit && !s_tp2Hit && tp2Reached)
    {
-      double closeVol = MathMax(MathFloor(s_initVol * 0.33 / lotStep) * lotStep, minLot);
-      if(closeVol < openVol && g_trade.PositionClosePartial(curTicket, closeVol))
-         s_tp2Hit = true;
+      double closeVol = MathMax(MathFloor(initVol * 0.33 / lotStep) * lotStep, minLot);
+      if(closeVol < openVol)
+         g_trade.PositionClosePartial(curTicket, closeVol);
       // remainder trails to TP3 (TP already set to tp3 at TP1 hit)
    }
 }

@@ -12,13 +12,21 @@ private:
    CSwingStructure *m_swing;
 
    bool m_bullMSSPending;   // sweep of sell-side happened, watching for break above swing high
+   bool m_bullMSSConfirmed; // break above swing high confirmed
    bool m_bearMSSPending;   // sweep of buy-side happened, watching for break below swing low
+   bool m_bearMSSConfirmed; // break below swing low confirmed
+   
    double m_triggerHigh;    // swing high to break for bullish MSS
    double m_triggerLow;     // swing low to break for bearish MSS
+   
+   double m_sweepWickLow;
+   double m_sweepWickHigh;
+   datetime m_bullSweepTime;
+   datetime m_bearSweepTime;
 
 public:
-   CMSS() : m_bullMSSPending(false), m_bearMSSPending(false),
-            m_triggerHigh(0), m_triggerLow(0) {}
+   CMSS() : m_bullMSSPending(false), m_bullMSSConfirmed(false), m_bearMSSPending(false), m_bearMSSConfirmed(false),
+            m_triggerHigh(0), m_triggerLow(0), m_sweepWickLow(0), m_sweepWickHigh(0), m_bullSweepTime(0), m_bearSweepTime(0) {}
 
    void Init(string symbol, ENUM_TIMEFRAMES tf, CSwingStructure *swing)
    {
@@ -28,56 +36,62 @@ public:
    }
 
    // Call after a sell-side sweep confirmed — arm the bullish MSS watch
-   void ArmBullishMSS()
+   void ArmBullishMSS(double sweepLow, datetime sweepTime)
    {
-      m_triggerHigh    = m_swing->LastSwingHigh();
-      m_bullMSSPending = (m_triggerHigh > 0);
+      m_triggerHigh      = m_swing->LastSwingHigh();
+      m_bullMSSPending   = (m_triggerHigh > 0);
+      m_bullMSSConfirmed = false;
+      m_sweepWickLow     = sweepLow;
+      m_bullSweepTime    = sweepTime;
    }
 
    // Call after a buy-side sweep confirmed — arm the bearish MSS watch
-   void ArmBearishMSS()
+   void ArmBearishMSS(double sweepHigh, datetime sweepTime)
    {
-      m_triggerLow     = m_swing->LastSwingLow();
-      m_bearMSSPending = (m_triggerLow > 0);
+      m_triggerLow       = m_swing->LastSwingLow();
+      m_bearMSSPending   = (m_triggerLow > 0);
+      m_bearMSSConfirmed = false;
+      m_sweepWickHigh    = sweepHigh;
+      m_bearSweepTime    = sweepTime;
    }
+
+   void ResetBullish() { m_bullMSSPending = false; m_bullMSSConfirmed = false; }
+   void ResetBearish() { m_bearMSSPending = false; m_bearMSSConfirmed = false; }
 
    void Update()
    {
-      // Re-arm automatically from swing module each tick
+      // Re-arm automatically from swing module each tick if not yet confirmed
       double lsh = m_swing->LastSwingHigh();
       double lsl = m_swing->LastSwingLow();
-      if(m_bullMSSPending && lsh > 0) m_triggerHigh = lsh;
-      if(m_bearMSSPending && lsl > 0) m_triggerLow  = lsl;
-   }
+      if(m_bullMSSPending && !m_bullMSSConfirmed && lsh > 0) m_triggerHigh = lsh;
+      if(m_bearMSSPending && !m_bearMSSConfirmed && lsl > 0) m_triggerLow  = lsl;
 
-   // Returns true on the bar that closes above the most recent swing high (bullish MSS)
-   bool BullishMSS()
-   {
-      if(!m_bullMSSPending || m_triggerHigh <= 0) return false;
-      double close = iClose(m_symbol, m_tf, 1);
-      if(close > m_triggerHigh)
+      if(m_bullMSSPending && !m_bullMSSConfirmed)
       {
-         m_bullMSSPending = false;
-         return true;
+         if(iClose(m_symbol, m_tf, 1) > m_triggerHigh)
+            m_bullMSSConfirmed = true;
       }
-      return false;
-   }
-
-   // Returns true on the bar that closes below the most recent swing low (bearish MSS)
-   bool BearishMSS()
-   {
-      if(!m_bearMSSPending || m_triggerLow <= 0) return false;
-      double close = iClose(m_symbol, m_tf, 1);
-      if(close < m_triggerLow)
+      
+      if(m_bearMSSPending && !m_bearMSSConfirmed)
       {
-         m_bearMSSPending = false;
-         return true;
+         if(iClose(m_symbol, m_tf, 1) < m_triggerLow)
+            m_bearMSSConfirmed = true;
       }
-      return false;
+
+      // Invalidation: if price drops below sweep low, cancel the bullish setup
+      if(m_bullMSSPending && m_sweepWickLow > 0 && iClose(m_symbol, m_tf, 1) < m_sweepWickLow)
+         ResetBullish();
+
+      // Invalidation: if price rises above sweep high, cancel the bearish setup
+      if(m_bearMSSPending && m_sweepWickHigh > 0 && iClose(m_symbol, m_tf, 1) > m_sweepWickHigh)
+         ResetBearish();
    }
 
-   bool IsBullMSSArmed() { return m_bullMSSPending; }
-   bool IsBearMSSArmed() { return m_bearMSSPending; }
-   double TriggerHigh()  { return m_triggerHigh; }
-   double TriggerLow()   { return m_triggerLow; }
+   bool IsBullMSSConfirmed() { return m_bullMSSConfirmed; }
+   bool IsBearMSSConfirmed() { return m_bearMSSConfirmed; }
+   
+   double GetSweepLow()  { return m_sweepWickLow; }
+   double GetSweepHigh() { return m_sweepWickHigh; }
+   datetime GetBullSweepTime() { return m_bullSweepTime; }
+   datetime GetBearSweepTime() { return m_bearSweepTime; }
 };

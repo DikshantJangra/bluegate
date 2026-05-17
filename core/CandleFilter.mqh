@@ -11,7 +11,9 @@ enum CANDLE_PATTERN
    CP_MORNING_STAR   = 3,
    CP_BEAR_ENGULF    = 4,
    CP_SHOOTING_STAR  = 5,
-   CP_EVENING_STAR   = 6
+   CP_EVENING_STAR   = 6,
+   CP_OB_RECLAIM_BULL   = 7,
+   CP_OB_REJECTION_BEAR = 8
 };
 
 class CCandleFilter
@@ -79,6 +81,14 @@ public:
             iOpen(m_symbol, m_tf, bar)  >= iClose(m_symbol, m_tf, bar + 1) &&
             iClose(m_symbol, m_tf, bar) <= iOpen(m_symbol, m_tf, bar + 1))
             return CP_BEAR_ENGULF;
+
+         // Bullish OB Reclaim: current bull closes above previous bear high
+         if(IsBull(bar) && IsBear(bar + 1) && iClose(m_symbol, m_tf, bar) > iHigh(m_symbol, m_tf, bar + 1))
+            return CP_OB_RECLAIM_BULL;
+
+         // Bearish OB Rejection: current bear closes below previous bull low
+         if(IsBear(bar) && IsBull(bar + 1) && iClose(m_symbol, m_tf, bar) < iLow(m_symbol, m_tf, bar + 1))
+            return CP_OB_REJECTION_BEAR;
       }
 
       // --- Three-bar patterns ---
@@ -106,13 +116,13 @@ public:
    bool IsBullishConfirmation(int bar = 1)
    {
       CANDLE_PATTERN p = Detect(bar);
-      return (p == CP_HAMMER || p == CP_BULL_ENGULF || p == CP_MORNING_STAR);
+      return (p == CP_HAMMER || p == CP_BULL_ENGULF || p == CP_MORNING_STAR || p == CP_OB_RECLAIM_BULL);
    }
 
    // Returns true for any bearish confirmation pattern
    bool IsBearishConfirmation(int bar = 1)
    {
       CANDLE_PATTERN p = Detect(bar);
-      return (p == CP_SHOOTING_STAR || p == CP_BEAR_ENGULF || p == CP_EVENING_STAR);
+      return (p == CP_SHOOTING_STAR || p == CP_BEAR_ENGULF || p == CP_EVENING_STAR || p == CP_OB_REJECTION_BEAR);
    }
 };
