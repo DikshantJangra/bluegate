@@ -74,6 +74,10 @@ public:
       m_count       = 0;
    }
 
+   string Symbol() { return m_symbol; }
+   ENUM_TIMEFRAMES Timeframe() { return m_tf; }
+   bool IsDrawObjects() { return m_drawObjects; }
+
    void Update()
    {
       // Scan bar[1] as the displacement candle (confirmed bar)
