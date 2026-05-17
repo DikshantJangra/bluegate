@@ -1,0 +1,13 @@
+; BLUEGATE EA — NAS100 | A-13 | NY open only | ATR mult 1.5x
+InpRiskPercent=0.75
+InpTradingMode=INTRADAY
+InpMinStrength=3
+InpMaxSpreadPoints=8
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=false
+InpLondonStartHour=0
+InpLondonEndHour=0
+InpNYStartHour=13
+InpNYEndHour=16
+InpMagicNumber=202513

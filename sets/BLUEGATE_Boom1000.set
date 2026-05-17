@@ -1,0 +1,9 @@
+; BLUEGATE EA — Boom 1000 Index (Deriv)
+InpRiskPercent=0.5
+InpTradingMode=SYNTHETIC
+InpMinStrength=3
+InpMaxSpreadPoints=10
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=true
+InpMagicNumber=202518

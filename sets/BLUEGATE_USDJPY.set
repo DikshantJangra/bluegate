@@ -1,0 +1,13 @@
+; BLUEGATE EA — USDJPY | A-3 | Tokyo-London overlap | Target: ≥88% WR | ATR mult 1.3x
+InpRiskPercent=1.0
+InpTradingMode=SWING
+InpMinStrength=2
+InpMaxSpreadPoints=18
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=false
+InpLondonStartHour=7
+InpLondonEndHour=9
+InpNYStartHour=0
+InpNYEndHour=0
+InpMagicNumber=202503

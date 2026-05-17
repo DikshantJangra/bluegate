@@ -1,0 +1,9 @@
+; BLUEGATE EA — Step Index | B-17 | Deriv Synthetic | 24/7
+InpRiskPercent=0.5
+InpTradingMode=SYNTHETIC
+InpMinStrength=3
+InpMaxSpreadPoints=5
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=true
+InpMagicNumber=202517

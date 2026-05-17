@@ -1,0 +1,9 @@
+; BLUEGATE EA — BTCUSD | A-19 | Crypto 24/7 | SyntheticMode bypasses session filter
+InpRiskPercent=0.5
+InpTradingMode=SWING
+InpMinStrength=3
+InpMaxSpreadPoints=100
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=true
+InpMagicNumber=202519

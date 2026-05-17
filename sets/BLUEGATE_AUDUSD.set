@@ -1,0 +1,13 @@
+; BLUEGATE EA — AUDUSD | A-5 | Sydney-London overlap | ATR mult 1.1x
+InpRiskPercent=0.75
+InpTradingMode=SWING
+InpMinStrength=2
+InpMaxSpreadPoints=20
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=false
+InpLondonStartHour=6
+InpLondonEndHour=9
+InpNYStartHour=0
+InpNYEndHour=0
+InpMagicNumber=202505

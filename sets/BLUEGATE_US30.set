@@ -1,0 +1,13 @@
+; BLUEGATE EA — US30 | A-12 | NY open only | ATR mult 1.5x
+InpRiskPercent=1.0
+InpTradingMode=SWING
+InpMinStrength=2
+InpMaxSpreadPoints=5
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=false
+InpLondonStartHour=0
+InpLondonEndHour=0
+InpNYStartHour=12
+InpNYEndHour=16
+InpMagicNumber=202512

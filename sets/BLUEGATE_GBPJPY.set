@@ -1,0 +1,13 @@
+; BLUEGATE EA — GBPJPY | A-9 | London only | ATR mult 1.6x
+InpRiskPercent=0.5
+InpTradingMode=SWING
+InpMinStrength=3
+InpMaxSpreadPoints=30
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=false
+InpLondonStartHour=7
+InpLondonEndHour=10
+InpNYStartHour=0
+InpNYEndHour=0
+InpMagicNumber=202509

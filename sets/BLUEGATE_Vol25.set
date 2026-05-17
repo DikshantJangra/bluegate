@@ -1,0 +1,9 @@
+; BLUEGATE EA — Volatility 25 Index | B-16 | Deriv Synthetic | 24/7
+InpRiskPercent=0.75
+InpTradingMode=SYNTHETIC
+InpMinStrength=2
+InpMaxSpreadPoints=8
+InpSwingExpiryHours=4
+InpIntradayExpiryHours=2
+InpSyntheticMode=true
+InpMagicNumber=202516

@@ -1,0 +1,140 @@
+//+------------------------------------------------------------------+
+//| SwingStructure.mqh — 3-bar pivot swing detection                 |
+//+------------------------------------------------------------------+
+#pragma once
+
+#define MAX_SWINGS 5
+
+struct SwingPoint
+{
+   double price;
+   datetime time;
+   bool    isHigh;
+};
+
+class CSwingStructure
+{
+private:
+   SwingPoint m_swings[MAX_SWINGS];
+   int        m_count;
+   string     m_symbol;
+   ENUM_TIMEFRAMES m_tf;
+
+   void ShiftAndInsert(SwingPoint &sp)
+   {
+      for(int i = MAX_SWINGS - 1; i > 0; i--)
+         m_swings[i] = m_swings[i-1];
+      m_swings[0] = sp;
+      if(m_count < MAX_SWINGS) m_count++;
+   }
+
+public:
+   CSwingStructure() : m_count(0) {}
+
+   void Init(string symbol, ENUM_TIMEFRAMES tf)
+   {
+      m_symbol = symbol;
+      m_tf     = tf;
+      m_count  = 0;
+   }
+
+   void Update()
+   {
+      // Check bar[2] as pivot (confirmed 3-bar pattern: bar[3] < bar[2] > bar[1] for high)
+      double h0 = iHigh(m_symbol, m_tf, 1);
+      double h1 = iHigh(m_symbol, m_tf, 2);
+      double h2 = iHigh(m_symbol, m_tf, 3);
+      double l0 = iLow(m_symbol,  m_tf, 1);
+      double l1 = iLow(m_symbol,  m_tf, 2);
+      double l2 = iLow(m_symbol,  m_tf, 3);
+
+      // Swing High: bar[2] highest of 3
+      if(h1 > h0 && h1 > h2)
+      {
+         SwingPoint sp;
+         sp.price  = h1;
+         sp.time   = iTime(m_symbol, m_tf, 2);
+         sp.isHigh = true;
+         // avoid duplicate
+         if(m_count == 0 || m_swings[0].price != sp.price)
+            ShiftAndInsert(sp);
+      }
+
+      // Swing Low: bar[2] lowest of 3
+      if(l1 < l0 && l1 < l2)
+      {
+         SwingPoint sp;
+         sp.price  = l1;
+         sp.time   = iTime(m_symbol, m_tf, 2);
+         sp.isHigh = false;
+         if(m_count == 0 || m_swings[0].price != sp.price)
+            ShiftAndInsert(sp);
+      }
+   }
+
+   // Last confirmed swing high price (returns 0 if none)
+   double LastSwingHigh()
+   {
+      for(int i = 0; i < m_count; i++)
+         if(m_swings[i].isHigh) return m_swings[i].price;
+      return 0;
+   }
+
+   // Last confirmed swing low price (returns 0 if none)
+   double LastSwingLow()
+   {
+      for(int i = 0; i < m_count; i++)
+         if(!m_swings[i].isHigh) return m_swings[i].price;
+      return 0;
+   }
+
+   // Second-last swing high (for HH/LH checks)
+   double PrevSwingHigh()
+   {
+      int found = 0;
+      for(int i = 0; i < m_count; i++)
+         if(m_swings[i].isHigh) { found++; if(found == 2) return m_swings[i].price; }
+      return 0;
+   }
+
+   double PrevSwingLow()
+   {
+      int found = 0;
+      for(int i = 0; i < m_count; i++)
+         if(!m_swings[i].isHigh) { found++; if(found == 2) return m_swings[i].price; }
+      return 0;
+   }
+
+   bool IsHigherHigh()
+   {
+      double last = LastSwingHigh();
+      double prev = PrevSwingHigh();
+      return (last > 0 && prev > 0 && last > prev);
+   }
+
+   bool IsLowerLow()
+   {
+      double last = LastSwingLow();
+      double prev = PrevSwingLow();
+      return (last > 0 && prev > 0 && last < prev);
+   }
+
+   bool IsBreakOfStructure(ENUM_ORDER_TYPE direction)
+   {
+      double close1 = iClose(m_symbol, m_tf, 1);
+      if(direction == ORDER_TYPE_BUY)
+      {
+         double sh = LastSwingHigh();
+         return (sh > 0 && close1 > sh);
+      }
+      else
+      {
+         double sl = LastSwingLow();
+         return (sl > 0 && close1 < sl);
+      }
+   }
+
+   // Raw access for other modules
+   int Count() { return m_count; }
+   SwingPoint GetSwing(int idx) { return m_swings[idx]; }
+};

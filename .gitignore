@@ -1,0 +1,16 @@
+# OS-specific files
+.DS_Store
+Thumbs.db
+.Spotlight-V100
+.Trashes
+
+# MetaTrader compiled files
+*.ex4
+*.ex5
+
+# Log files
+*.log
+
+# Editor configurations
+.vscode/
+.idea/
