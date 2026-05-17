@@ -144,10 +144,25 @@ void ManageOpenPositions()
    bool s_tp1Hit = (partialsTaken >= 1);
    bool s_tp2Hit = (partialsTaken >= 2);
 
-   double tp1   = GlobalVariableGet("BG_TP1");
-   double tp2   = GlobalVariableGet("BG_TP2");
-   double tp3   = GlobalVariableGet("BG_TP3");
-   double entry = GlobalVariableGet("BG_Entry");
+   static ulong s_cachedTicket = 0;
+   static double s_cachedTp1   = 0;
+   static double s_cachedTp2   = 0;
+   static double s_cachedTp3   = 0;
+   static double s_cachedEntry = 0;
+
+   if(curTicket != s_cachedTicket)
+   {
+      s_cachedTp1   = GlobalVariableGet("BG_TP1");
+      s_cachedTp2   = GlobalVariableGet("BG_TP2");
+      s_cachedTp3   = GlobalVariableGet("BG_TP3");
+      s_cachedEntry = GlobalVariableGet("BG_Entry");
+      s_cachedTicket = curTicket;
+   }
+
+   double tp1   = s_cachedTp1;
+   double tp2   = s_cachedTp2;
+   double tp3   = s_cachedTp3;
+   double entry = s_cachedEntry;
    bool   isBuy = (g_pos.PositionType() == POSITION_TYPE_BUY);
    double curPrice = isBuy ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
    double minLot   = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
