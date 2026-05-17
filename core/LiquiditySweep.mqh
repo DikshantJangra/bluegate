@@ -75,17 +75,32 @@ public:
       int bars = (int)SeriesInfoInteger(m_symbol, m_tf, SERIES_BARS_COUNT);
       if(lookback > bars) lookback = bars;
 
+      double high_arr[];
+      double low_arr[];
+      datetime time_arr[];
+
+      ArraySetAsSeries(high_arr, true);
+      ArraySetAsSeries(low_arr, true);
+      ArraySetAsSeries(time_arr, true);
+
+      if(CopyHigh(m_symbol, m_tf, 0, lookback, high_arr) < lookback ||
+         CopyLow(m_symbol, m_tf, 0, lookback, low_arr) < lookback ||
+         CopyTime(m_symbol, m_tf, 0, lookback, time_arr) < lookback)
+      {
+         return; // Data not ready
+      }
+
       for(int i = 2; i < lookback; i++)
       {
-         double hi = iHigh(m_symbol, m_tf, i);
-         double lo = iLow(m_symbol,  m_tf, i);
-         datetime t = iTime(m_symbol, m_tf, i);
+         double hi = high_arr[i];
+         double lo = low_arr[i];
+         datetime t = time_arr[i];
 
          // Compare with all prior bars in window for equal highs
          for(int j = i + 1; j < lookback && j < i + 50; j++)
          {
-            double hi2 = iHigh(m_symbol, m_tf, j);
-            double lo2 = iLow(m_symbol,  m_tf, j);
+            double hi2 = high_arr[j];
+            double lo2 = low_arr[j];
             if(MathAbs(hi - hi2) <= tol) AddLevel((hi + hi2) / 2, t, true);
             if(MathAbs(lo - lo2) <= tol) AddLevel((lo + lo2) / 2, t, false);
          }
