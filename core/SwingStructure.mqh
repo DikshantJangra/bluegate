@@ -105,20 +105,6 @@ public:
       return 0;
    }
 
-   bool IsHigherHigh()
-   {
-      double last = LastSwingHigh();
-      double prev = PrevSwingHigh();
-      return (last > 0 && prev > 0 && last > prev);
-   }
-
-   bool IsLowerLow()
-   {
-      double last = LastSwingLow();
-      double prev = PrevSwingLow();
-      return (last > 0 && prev > 0 && last < prev);
-   }
-
    bool IsBreakOfStructure(ENUM_ORDER_TYPE direction)
    {
       double close1 = iClose(m_symbol, m_tf, 1);
