@@ -162,6 +162,4 @@ public:
       }
       return false;
    }
-
-   int Count() { return m_count; }
 };

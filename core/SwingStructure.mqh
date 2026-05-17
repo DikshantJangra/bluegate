@@ -134,7 +134,4 @@ public:
       }
    }
 
-   // Raw access for other modules
-   int Count() { return m_count; }
-   SwingPoint GetSwing(int idx) { return m_swings[idx]; }
 };
