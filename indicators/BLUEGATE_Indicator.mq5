@@ -22,6 +22,7 @@ input bool             InpAlertsEnabled   = true;       // Push Alerts On/Off
 input int              InpATRPeriod       = 14;         // ATR Period (Volume Filter)
 input double           InpATRMultiplier   = 1.0;        // Min ATR multiplier for valid candle
 input ENUM_TIMEFRAMES  InpHTF             = PERIOD_MN1; // HTF Bias Timeframe
+input string           InpSignalPrefix    = "BG_";      // Signal GlobalVariable Prefix
 
 //--- Internal state
 CSwingStructure  g_swing;
@@ -34,6 +35,7 @@ CCandleFilter    g_candle;
 int    g_atrHandle;
 ulong  g_lastSignalID = 0;
 datetime g_lastBarTime = 0;
+string g_prefix;
 
 struct PendingSetup {
    bool active;
@@ -52,6 +54,8 @@ string OBJ_BG = "BG_HTF_Bias";
 //+------------------------------------------------------------------+
 int OnInit()
 {
+   g_prefix = InpSignalPrefix + _Symbol + "_";
+
    g_swing.Init(_Symbol, Period());
    g_liq.Init(_Symbol, Period(), 10);
    g_fvg.Init(_Symbol, Period(), true);
@@ -260,16 +264,16 @@ int OnCalculate(const int rates_total,
    else if(strategy == "BREAKER") stratVal = 2.0;
    else if(strategy == "BREAKER (Reversal)") stratVal = 3.0;
 
-   GlobalVariableSet("BG_Signal_ID",   (double)sigID);
-   GlobalVariableSet("BG_Signal_Type", isBuy ? 1.0 : -1.0);
-   GlobalVariableSet("BG_Entry",       entry);
-   GlobalVariableSet("BG_SL",          sl);
-   GlobalVariableSet("BG_TP1",         tp1);
-   GlobalVariableSet("BG_TP2",         tp2);
-   GlobalVariableSet("BG_TP3",         tp3);
-   GlobalVariableSet("BG_Strength",    (double)strength);
-   GlobalVariableSet("BG_Strategy",    stratVal);
-   GlobalVariableSet("BG_Mode",        InpTradingMode == "SWING" ? 1.0 : (InpTradingMode == "INTRADAY" ? 2.0 : 3.0));
+   GlobalVariableSet(g_prefix + "Signal_ID",   (double)sigID);
+   GlobalVariableSet(g_prefix + "Signal_Type", isBuy ? 1.0 : -1.0);
+   GlobalVariableSet(g_prefix + "Entry",       entry);
+   GlobalVariableSet(g_prefix + "SL",          sl);
+   GlobalVariableSet(g_prefix + "TP1",         tp1);
+   GlobalVariableSet(g_prefix + "TP2",         tp2);
+   GlobalVariableSet(g_prefix + "TP3",         tp3);
+   GlobalVariableSet(g_prefix + "Strength",    (double)strength);
+   GlobalVariableSet(g_prefix + "Strategy",    stratVal);
+   GlobalVariableSet(g_prefix + "Mode",        InpTradingMode == "SWING" ? 1.0 : (InpTradingMode == "INTRADAY" ? 2.0 : 3.0));
 
    g_lastSignalID = sigID;
 
