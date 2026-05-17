@@ -32,6 +32,15 @@ COrderInfo    g_order;
 ulong  g_lastSignalID = 0;
 ulong  g_pendingTicket = 0;
 
+//--- Cache
+ulong  g_cachedSignalID = 0;
+double g_cachedEntry = 0;
+double g_cachedSL = 0;
+double g_cachedTP1 = 0;
+double g_cachedTP2 = 0;
+double g_cachedTP3 = 0;
+bool   g_cachedIsBuy = false;
+
 //+------------------------------------------------------------------+
 int OnInit()
 {
@@ -56,6 +65,18 @@ void OnTick()
    if(!GlobalVariableCheck("BG_Signal_ID")) return;
 
    ulong sigID    = (ulong)GlobalVariableGet("BG_Signal_ID");
+
+   if(sigID != g_cachedSignalID)
+   {
+      g_cachedSignalID = sigID;
+      g_cachedEntry    = GlobalVariableGet("BG_Entry");
+      g_cachedSL       = GlobalVariableGet("BG_SL");
+      g_cachedTP1      = GlobalVariableGet("BG_TP1");
+      g_cachedTP2      = GlobalVariableGet("BG_TP2");
+      g_cachedTP3      = GlobalVariableGet("BG_TP3");
+      g_cachedIsBuy    = (GlobalVariableGet("BG_Signal_Type") > 0);
+   }
+
    if(TimeCurrent() - (datetime)sigID > ExpirySeconds()) goto ManageExisting;
    if(sigID == g_lastSignalID) goto ManageExisting;
 
@@ -73,12 +94,12 @@ void OnTick()
       // --- One trade max per symbol ---
       if(HasOpenPosition() || HasPendingOrder()) goto ManageExisting;
 
-      double entry = GlobalVariableGet("BG_Entry");
-      double sl    = GlobalVariableGet("BG_SL");
-      double tp1   = GlobalVariableGet("BG_TP1");
-      double tp2   = GlobalVariableGet("BG_TP2");
-      double tp3   = GlobalVariableGet("BG_TP3");
-      bool   isBuy = (GlobalVariableGet("BG_Signal_Type") > 0);
+      double entry = g_cachedEntry;
+      double sl    = g_cachedSL;
+      double tp1   = g_cachedTP1;
+      double tp2   = g_cachedTP2;
+      double tp3   = g_cachedTP3;
+      bool   isBuy = g_cachedIsBuy;
 
       double lots  = CalcLots(entry, sl);
       if(lots <= 0) goto ManageExisting;
@@ -144,10 +165,10 @@ void ManageOpenPositions()
    bool s_tp1Hit = (partialsTaken >= 1);
    bool s_tp2Hit = (partialsTaken >= 2);
 
-   double tp1   = GlobalVariableGet("BG_TP1");
-   double tp2   = GlobalVariableGet("BG_TP2");
-   double tp3   = GlobalVariableGet("BG_TP3");
-   double entry = GlobalVariableGet("BG_Entry");
+   double tp1   = g_cachedTP1;
+   double tp2   = g_cachedTP2;
+   double tp3   = g_cachedTP3;
+   double entry = g_cachedEntry;
    bool   isBuy = (g_pos.PositionType() == POSITION_TYPE_BUY);
    double curPrice = isBuy ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
    double minLot   = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
