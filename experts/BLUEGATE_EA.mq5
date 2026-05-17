@@ -92,16 +92,22 @@ void OnTick()
       double openPrice = entry;
       bool success = false;
       
+      double stopLevel = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL);
+      double point = SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+      double minStopDist = stopLevel * point;
+
       if(isBuy)
       {
          double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
          openPrice = (ask < entry) ? ask : entry;
+         if((sl > 0 && openPrice - sl < minStopDist) || (tp3 > 0 && tp3 - openPrice < minStopDist)) goto ManageExisting;
          success = g_trade.BuyLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
       }
       else
       {
          double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
          openPrice = (bid > entry) ? bid : entry;
+         if((sl > 0 && sl - openPrice < minStopDist) || (tp3 > 0 && openPrice - tp3 < minStopDist)) goto ManageExisting;
          success = g_trade.SellLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
       }
 
