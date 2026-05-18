@@ -144,7 +144,8 @@ void ManageOpenPositions()
    double initVol = 0;
    int partialsTaken = 0;
    
-   for(int i = 0; i < HistoryDealsTotal(); i++)
+   int totalDeals = HistoryDealsTotal();
+   for(int i = 0; i < totalDeals; i++)
    {
       ulong dealTicket = HistoryDealGetTicket(i);
       if(HistoryDealGetInteger(dealTicket, DEAL_ENTRY) == DEAL_ENTRY_IN)
