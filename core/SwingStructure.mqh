@@ -73,7 +73,7 @@ public:
    }
 
    // Last confirmed swing high price (returns 0 if none)
-   double LastSwingHigh()
+   virtual double LastSwingHigh()
    {
       for(int i = 0; i < m_count; i++)
          if(m_swings[i].isHigh) return m_swings[i].price;
@@ -81,7 +81,7 @@ public:
    }
 
    // Last confirmed swing low price (returns 0 if none)
-   double LastSwingLow()
+   virtual double LastSwingLow()
    {
       for(int i = 0; i < m_count; i++)
          if(!m_swings[i].isHigh) return m_swings[i].price;

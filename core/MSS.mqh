@@ -90,6 +90,12 @@ public:
    bool IsBullMSSConfirmed() { return m_bullMSSConfirmed; }
    bool IsBearMSSConfirmed() { return m_bearMSSConfirmed; }
    
+   bool IsBullMSSPending() { return m_bullMSSPending; }
+   bool IsBearMSSPending() { return m_bearMSSPending; }
+
+   double GetBullTriggerHigh() { return m_triggerHigh; }
+   double GetBearTriggerLow() { return m_triggerLow; }
+
    double GetSweepLow()  { return m_sweepWickLow; }
    double GetSweepHigh() { return m_sweepWickHigh; }
    datetime GetBullSweepTime() { return m_bullSweepTime; }
