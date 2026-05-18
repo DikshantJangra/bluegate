@@ -14,7 +14,7 @@ struct SwingPoint
 
 class CSwingStructure
 {
-private:
+protected:
    SwingPoint m_swings[MAX_SWINGS];
    int        m_count;
    int        m_head;
