@@ -139,7 +139,4 @@ public:
       }
       return false;
    }
-
-   int Count() { return m_count; }
-   EqualLevel GetLevel(int idx) { return m_levels[idx]; }
 };

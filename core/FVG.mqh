@@ -167,7 +167,4 @@ public:
          if(!m_fvgs[i].filled && m_fvgs[i].type == direction && m_fvgs[i].time >= afterTime) return true;
       return false;
    }
-
-   int Count() { return m_count; }
-   FVGZone GetFVG(int idx) { return m_fvgs[idx]; }
 };
