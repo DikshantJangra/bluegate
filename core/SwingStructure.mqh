@@ -17,25 +17,26 @@ class CSwingStructure
 private:
    SwingPoint m_swings[MAX_SWINGS];
    int        m_count;
+   int        m_head;
    string     m_symbol;
    ENUM_TIMEFRAMES m_tf;
 
    void ShiftAndInsert(SwingPoint &sp)
    {
-      for(int i = MAX_SWINGS - 1; i > 0; i--)
-         m_swings[i] = m_swings[i-1];
-      m_swings[0] = sp;
+      m_head = (m_head == 0) ? (MAX_SWINGS - 1) : (m_head - 1);
+      m_swings[m_head] = sp;
       if(m_count < MAX_SWINGS) m_count++;
    }
 
 public:
-   CSwingStructure() : m_count(0) {}
+   CSwingStructure() : m_count(0), m_head(0) {}
 
    void Init(string symbol, ENUM_TIMEFRAMES tf)
    {
       m_symbol = symbol;
       m_tf     = tf;
       m_count  = 0;
+      m_head   = 0;
    }
 
    void Update()
@@ -56,7 +57,7 @@ public:
          sp.time   = iTime(m_symbol, m_tf, 2);
          sp.isHigh = true;
          // avoid duplicate
-         if(m_count == 0 || m_swings[0].price != sp.price)
+         if(m_count == 0 || m_swings[m_head].price != sp.price)
             ShiftAndInsert(sp);
       }
 
@@ -67,24 +68,24 @@ public:
          sp.price  = l1;
          sp.time   = iTime(m_symbol, m_tf, 2);
          sp.isHigh = false;
-         if(m_count == 0 || m_swings[0].price != sp.price)
+         if(m_count == 0 || m_swings[m_head].price != sp.price)
             ShiftAndInsert(sp);
       }
    }
 
    // Last confirmed swing high price (returns 0 if none)
-   virtual double LastSwingHigh()
+   double LastSwingHigh()
    {
       for(int i = 0; i < m_count; i++)
-         if(m_swings[i].isHigh) return m_swings[i].price;
+         if(GetSwing(i).isHigh) return GetSwing(i).price;
       return 0;
    }
 
    // Last confirmed swing low price (returns 0 if none)
-   virtual double LastSwingLow()
+   double LastSwingLow()
    {
       for(int i = 0; i < m_count; i++)
-         if(!m_swings[i].isHigh) return m_swings[i].price;
+         if(!GetSwing(i).isHigh) return GetSwing(i).price;
       return 0;
    }
 
@@ -93,7 +94,7 @@ public:
    {
       int found = 0;
       for(int i = 0; i < m_count; i++)
-         if(m_swings[i].isHigh) { found++; if(found == 2) return m_swings[i].price; }
+         if(GetSwing(i).isHigh) { found++; if(found == 2) return GetSwing(i).price; }
       return 0;
    }
 
@@ -101,8 +102,22 @@ public:
    {
       int found = 0;
       for(int i = 0; i < m_count; i++)
-         if(!m_swings[i].isHigh) { found++; if(found == 2) return m_swings[i].price; }
+         if(!GetSwing(i).isHigh) { found++; if(found == 2) return GetSwing(i).price; }
       return 0;
+   }
+
+   bool IsHigherHigh()
+   {
+      double last = LastSwingHigh();
+      double prev = PrevSwingHigh();
+      return (last > 0 && prev > 0 && last > prev);
+   }
+
+   bool IsLowerLow()
+   {
+      double last = LastSwingLow();
+      double prev = PrevSwingLow();
+      return (last > 0 && prev > 0 && last < prev);
    }
 
    bool IsBreakOfStructure(ENUM_ORDER_TYPE direction)
@@ -120,4 +135,12 @@ public:
       }
    }
 
+   // Raw access for other modules
+   int Count() { return m_count; }
+   SwingPoint GetSwing(int idx)
+   {
+      int real_idx = m_head + idx;
+      if (real_idx >= MAX_SWINGS) real_idx -= MAX_SWINGS;
+      return m_swings[real_idx];
+   }
 };
