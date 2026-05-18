@@ -23,6 +23,7 @@ input int    InpLondonEndHour    = 10;     // London session end (GMT)
 input int    InpNYStartHour      = 13;     // NY session start (GMT)
 input int    InpNYEndHour        = 16;     // NY session end (GMT)
 input int    InpMagicNumber      = 202500; // EA magic number
+input string InpSignalPrefix     = "BG_";  // Signal GlobalVariable Prefix
 
 //--- Objects
 CTrade        g_trade;
@@ -32,17 +33,20 @@ COrderInfo    g_order;
 //--- State
 ulong  g_lastSignalID = 0;
 ulong  g_pendingTicket = 0;
+string g_prefix;
 
 //+------------------------------------------------------------------+
 int OnInit()
 {
+   g_prefix = InpSignalPrefix + _Symbol + "_";
+
    g_trade.SetExpertMagicNumber(InpMagicNumber);
    g_trade.SetDeviationInPoints(10);
    g_trade.SetTypeFilling(ORDER_FILLING_IOC);
    
    // Prevent Ghost Trades by syncing to latest known signal on boot
-   if(GlobalVariableCheck("BG_Signal_ID"))
-      g_lastSignalID = (ulong)GlobalVariableGet("BG_Signal_ID");
+   if(GlobalVariableCheck(g_prefix + "Signal_ID"))
+      g_lastSignalID = (ulong)GlobalVariableGet(g_prefix + "Signal_ID");
       
    return INIT_SUCCEEDED;
 }
@@ -54,14 +58,14 @@ void OnDeinit(const int reason) {}
 void OnTick()
 {
    // --- Read GlobalVariables ---
-   if(!GlobalVariableCheck("BG_Signal_ID")) return;
+   if(!GlobalVariableCheck(g_prefix + "Signal_ID")) return;
 
-   ulong sigID    = (ulong)GlobalVariableGet("BG_Signal_ID");
+   ulong sigID    = (ulong)GlobalVariableGet(g_prefix + "Signal_ID");
    if(TimeCurrent() - (datetime)sigID > ExpirySeconds()) goto ManageExisting;
    if(sigID == g_lastSignalID) goto ManageExisting;
 
    {
-      int    strength = (int)GlobalVariableGet("BG_Strength");
+      int    strength = (int)GlobalVariableGet(g_prefix + "Strength");
       if(strength < InpMinStrength) goto ManageExisting;
 
       // --- Spread filter ---
@@ -74,17 +78,17 @@ void OnTick()
       // --- One trade max per symbol ---
       if(HasOpenPosition(g_pos, _Symbol, InpMagicNumber) || HasPendingOrder(g_order, _Symbol, InpMagicNumber)) goto ManageExisting;
 
-      double entry = GlobalVariableGet("BG_Entry");
-      double sl    = GlobalVariableGet("BG_SL");
-      double tp1   = GlobalVariableGet("BG_TP1");
-      double tp2   = GlobalVariableGet("BG_TP2");
-      double tp3   = GlobalVariableGet("BG_TP3");
-      bool   isBuy = (GlobalVariableGet("BG_Signal_Type") > 0);
+      double entry = GlobalVariableGet(g_prefix + "Entry");
+      double sl    = GlobalVariableGet(g_prefix + "SL");
+      double tp1   = GlobalVariableGet(g_prefix + "TP1");
+      double tp2   = GlobalVariableGet(g_prefix + "TP2");
+      double tp3   = GlobalVariableGet(g_prefix + "TP3");
+      bool   isBuy = (GlobalVariableGet(g_prefix + "Signal_Type") > 0);
 
       double lots  = CalcLots(entry, sl);
       if(lots <= 0) goto ManageExisting;
 
-      int stratCode = (int)GlobalVariableGet("BG_Strategy");
+      int stratCode = (int)GlobalVariableGet(g_prefix + "Strategy");
       string stratName = (stratCode == 1) ? "SMC" : ((stratCode == 2) ? "BREAKER" : "BREAKER (Reversal)");
       string comment = "BG_" + stratName;
 
@@ -155,10 +159,10 @@ void ManageOpenPositions()
    bool s_tp1Hit = (partialsTaken >= 1);
    bool s_tp2Hit = (partialsTaken >= 2);
 
-   double tp1   = GlobalVariableGet("BG_TP1");
-   double tp2   = GlobalVariableGet("BG_TP2");
-   double tp3   = GlobalVariableGet("BG_TP3");
-   double entry = GlobalVariableGet("BG_Entry");
+   double tp1   = GlobalVariableGet(g_prefix + "TP1");
+   double tp2   = GlobalVariableGet(g_prefix + "TP2");
+   double tp3   = GlobalVariableGet(g_prefix + "TP3");
+   double entry = GlobalVariableGet(g_prefix + "Entry");
    bool   isBuy = (g_pos.PositionType() == POSITION_TYPE_BUY);
    double curPrice = isBuy ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
    double minLot   = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
