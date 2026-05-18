@@ -94,4 +94,9 @@ public:
    double GetSweepHigh() { return m_sweepWickHigh; }
    datetime GetBullSweepTime() { return m_bullSweepTime; }
    datetime GetBearSweepTime() { return m_bearSweepTime; }
+
+   // Test Getters
+   string GetSymbol() { return m_symbol; }
+   ENUM_TIMEFRAMES GetTimeframe() { return m_tf; }
+   CSwingStructure* GetSwing() { return m_swing; }
 };
