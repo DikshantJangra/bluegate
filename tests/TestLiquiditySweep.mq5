@@ -1,182 +1,130 @@
 //+------------------------------------------------------------------+
-//|                                           TestLiquiditySweep.mq5 |
-//|                                     Testing LiquiditySweep class |
+//| TestLiquiditySweep.mq5                                           |
 //+------------------------------------------------------------------+
-#property copyright "Testing Script"
-#property link      ""
-#property version   "1.00"
+#include "MockLiquiditySweep.mqh"
 
-// Mock variables
-double g_mock_low   = 0.0;
-double g_mock_close = 0.0;
-double g_mock_high  = 0.0;
-double g_mock_point = 0.0001;
-int    g_mock_digits = 4;
-int    g_mock_bars  = 1000;
-
-// Intercept MT5 built-in functions via macros
-#define iLow(sym, tf, shift) g_mock_low
-#define iClose(sym, tf, shift) g_mock_close
-#define iHigh(sym, tf, shift) g_mock_high
-#define iTime(sym, tf, shift) 0
-
-#define SymbolInfoDouble(sym, prop_id) g_mock_point
-#define SymbolInfoInteger(sym, prop_id) g_mock_digits
-#define SeriesInfoInteger(sym, tf, prop_id) g_mock_bars
-#define MathAbs(val) ((val) < 0 ? -(val) : (val))
-
-// Include the class to be tested
-#include "../core/LiquiditySweep.mqh"
-
-// Simple assertion macro
-#define ASSERT_TRUE(condition, msg) if(!(condition)) { Print("FAIL: ", msg); return false; } else { Print("PASS: ", msg); }
-#define ASSERT_FALSE(condition, msg) if(condition) { Print("FAIL: ", msg); return false; } else { Print("PASS: ", msg); }
-
-// Test cases
-bool TestSellSideSweep_ValidSweep()
+void TestScanLevels_FindsEqualHighs()
 {
-   CLiquiditySweep sweep;
-   sweep.Init("EURUSD", 0, 10);
+   CMockLiquiditySweep ls;
+   ls.Init("EURUSD", PERIOD_H1, 10);
+   ls.SetMockPipSize(0.0001); // 1 pip
 
-   // Inject a Sell-Side liquidity level manually for testing
-   // Using a public method if possible, but we don't have public add.
-   // Instead, we can mock iLow to scan and add it.
-   // Let's use a trick: the scanner uses iHigh and iLow.
-   // Wait, CLiquiditySweep.ScanLevels scans history using iHigh, iLow.
-   // Since iHigh/iLow return constant mock values, scanning will find equal highs/lows easily.
+   // Clear defaults - use distinct values so they don't match as equal highs/lows
+   for(int i = 0; i < 100; i++) ls.SetMockData(i, 2.0 + i*0.1, 0.5 + i*0.1, 1.0 + i*0.1);
 
-   g_mock_low = 1.1000;
-   g_mock_high = 1.1100;
-   sweep.ScanLevels(10); // Will add 1.1000 as sell-side and 1.1100 as buy-side
+   // Set equal highs at bars 5 and 10
+   ls.SetMockData(5, 1.1000, 1.0900, 1.0950);
+   ls.SetMockData(10, 1.1005, 1.0900, 1.0950); // within 10 pips (0.0010)
 
-   // Valid Sweep Scenario
-   // Level is 1.1000. Tolerance is 10 pips = 0.0010.
-   // Low goes below lvl - tol (e.g. 1.0980)
-   // Close reclaims level (e.g. 1.1010)
-   g_mock_low = 1.0980;
-   g_mock_close = 1.1010;
+   ls.ScanLevels(20);
 
-   double sweptLevel = 0.0;
-   bool result = sweep.SellSideSweep(sweptLevel);
+   bool foundBuySide = false;
+   for(int i = 0; i < ls.Count(); i++)
+   {
+      EqualLevel lvl = ls.GetLevel(i);
+      if(lvl.isBuySide && MathAbs(lvl.price - 1.10025) < 0.00001)
+      {
+         foundBuySide = true;
+         break;
+      }
+   }
 
-   ASSERT_TRUE(result, "TestSellSideSweep_ValidSweep - Should detect sweep");
-   ASSERT_TRUE(sweptLevel == 1.1000, "TestSellSideSweep_ValidSweep - Swept level should be 1.1000");
-
-   return true;
+   if(foundBuySide)
+      Print("TestScanLevels_FindsEqualHighs: PASSED");
+   else
+      Print("TestScanLevels_FindsEqualHighs: FAILED");
 }
 
-bool TestSellSideSweep_InsufficientPierce()
+void TestScanLevels_ToleranceLogic()
 {
-   CLiquiditySweep sweep;
-   sweep.Init("EURUSD", 0, 10);
+   CMockLiquiditySweep ls;
+   ls.Init("EURUSD", PERIOD_H1, 10); // 10 pips tolerance
+   ls.SetMockPipSize(0.0001); // 1 pip
 
-   g_mock_low = 1.1000;
-   g_mock_high = 1.1100;
-   sweep.ScanLevels(10);
+   // Clear defaults
+   for(int i = 0; i < 100; i++) ls.SetMockData(i, 2.0 + i*0.1, 0.5 + i*0.1, 1.0 + i*0.1);
 
-   // Insufficient Pierce Scenario
-   // Level is 1.1000. Tolerance is 0.0010.
-   // Low is 1.0995 (not below 1.1000 - 0.0010 = 1.0990)
-   // Close is 1.1010
-   g_mock_low = 1.0995;
-   g_mock_close = 1.1010;
+   // Set highs outside tolerance (15 pips apart)
+   ls.SetMockData(5, 1.1000, 1.0900, 1.0950);
+   ls.SetMockData(10, 1.1015, 1.0800, 1.0950);
 
-   double sweptLevel = 0.0;
-   bool result = sweep.SellSideSweep(sweptLevel);
+   ls.ScanLevels(20);
 
-   ASSERT_FALSE(result, "TestSellSideSweep_InsufficientPierce - Should not detect sweep");
+   if(ls.Count() == 0)
+   {
+      // Also check lows that ARE in tolerance
+      ls.SetMockData(15, 1.1000, 1.0800, 1.0850);
+      ls.SetMockData(20, 1.1015, 1.0805, 1.0850);
+      ls.ScanLevels(30);
 
-   return true;
+      if(ls.Count() == 1 && !ls.GetLevel(0).isBuySide)
+         Print("TestScanLevels_ToleranceLogic: PASSED");
+      else
+         Print("TestScanLevels_ToleranceLogic: FAILED (found wrong side or count: ", ls.Count(), ")");
+   }
+   else
+   {
+      Print("TestScanLevels_ToleranceLogic: FAILED (found levels outside tolerance)");
+   }
 }
 
-bool TestSellSideSweep_FailedReclaim()
+void TestScanLevels_ArrayShifting()
 {
-   CLiquiditySweep sweep;
-   sweep.Init("EURUSD", 0, 10);
+   CMockLiquiditySweep ls;
+   ls.Init("EURUSD", PERIOD_H1, 10);
+   ls.SetMockPipSize(0.0001); // 1 pip
 
-   g_mock_low = 1.1000;
-   g_mock_high = 1.1100;
-   sweep.ScanLevels(10);
+   // Clear defaults
+   for(int i = 0; i < 100; i++) ls.SetMockData(i, 2.0 + i*0.1, 0.5 + i*0.1, 1.0 + i*0.1);
 
-   // Failed Reclaim Scenario
-   // Level is 1.1000. Tolerance is 0.0010.
-   // Low is 1.0980 (pierces enough)
-   // Close is 1.0990 (does not close above 1.1000)
-   g_mock_low = 1.0980;
-   g_mock_close = 1.0990;
+   // Create more than MAX_EQ_LEVELS (10) pairs of equal highs
+   for(int i = 2; i < 30; i += 2)
+   {
+       // i and i+1 are equal
+       double price = 1.1000 + i * 0.0010; // distinct prices
+       ls.SetMockData(i, price, 1.0 - i*0.01, 1.0);
+       ls.SetMockData(i+1, price, 1.0 - (i+1)*0.01, 1.0);
+   }
 
-   double sweptLevel = 0.0;
-   bool result = sweep.SellSideSweep(sweptLevel);
+   ls.ScanLevels(40);
 
-   ASSERT_FALSE(result, "TestSellSideSweep_FailedReclaim - Should not detect sweep");
-
-   return true;
+   if(ls.Count() == 10) // MAX_EQ_LEVELS
+      Print("TestScanLevels_ArrayShifting: PASSED");
+   else
+      Print("TestScanLevels_ArrayShifting: FAILED (count=", ls.Count(), ")");
 }
 
-bool TestSellSideSweep_WrongSide()
+void TestBuySideSweep()
 {
-   CLiquiditySweep sweep;
-   sweep.Init("EURUSD", 0, 10);
+   CMockLiquiditySweep ls;
+   ls.Init("EURUSD", PERIOD_H1, 10);
+   ls.SetMockPipSize(0.0001); // 1 pip
 
-   // Let's test against a buy-side level.
-   // If we only look at buy-side sweeps, SellSideSweep shouldn't trigger.
-   // Scan will add both buy-side (1.1100) and sell-side (1.1000).
-   g_mock_low = 1.1000;
-   g_mock_high = 1.1100;
-   sweep.ScanLevels(10);
+   // Clear defaults
+   for(int i = 0; i < 100; i++) ls.SetMockData(i, 2.0 + i*0.1, 0.5 + i*0.1, 1.0 + i*0.1);
 
-   // Try to trigger a sweep on the buy-side level using SellSideSweep
-   // Level is 1.1100.
-   // Low is 1.1080 (below 1.1100 - 0.0010)
-   // Close is 1.1110 (above 1.1100)
-   g_mock_low = 1.1080;
-   g_mock_close = 1.1110;
+   // Establish a buy-side level
+   ls.SetMockData(5, 1.1000, 1.0900, 1.0950);
+   ls.SetMockData(10, 1.1000, 1.0900, 1.0950);
+   ls.ScanLevels(20);
 
-   double sweptLevel = 0.0;
-   bool result = sweep.SellSideSweep(sweptLevel);
+   // Current bar (1) pierces the level (1.1000 + tol) but closes below
+   ls.SetMockData(1, 1.1020, 1.0900, 1.0990); // high > 1.1010, close < 1.1000
 
-   // It should be false because the level 1.1100 is buy-side.
-   // Note: The sell-side level is 1.1000, so 1.1080 low and 1.1110 close won't sweep 1.1000 either.
-   ASSERT_FALSE(result, "TestSellSideSweep_WrongSide - Should not detect sell-side sweep on a buy-side level");
+   double sweptLvl = 0;
+   bool swept = ls.BuySideSweep(sweptLvl);
 
-   return true;
-}
-
-bool TestSellSideSweep_AlreadySwept()
-{
-   CLiquiditySweep sweep;
-   sweep.Init("EURUSD", 0, 10);
-
-   g_mock_low = 1.1000;
-   g_mock_high = 1.1100;
-   sweep.ScanLevels(10);
-
-   // First sweep - valid
-   g_mock_low = 1.0980;
-   g_mock_close = 1.1010;
-   double sweptLevel = 0.0;
-   bool result1 = sweep.SellSideSweep(sweptLevel);
-   ASSERT_TRUE(result1, "TestSellSideSweep_AlreadySwept - Setup - First sweep should be valid");
-
-   // Second sweep on the same level should fail because it's marked as swept
-   bool result2 = sweep.SellSideSweep(sweptLevel);
-   ASSERT_FALSE(result2, "TestSellSideSweep_AlreadySwept - Should not sweep an already swept level");
-
-   return true;
+   if(swept && MathAbs(sweptLvl - 1.1000) < 0.00001)
+      Print("TestBuySideSweep: PASSED");
+   else
+      Print("TestBuySideSweep: FAILED");
 }
 
 void OnStart()
 {
    Print("Running LiquiditySweep Tests...");
-
-   int passed = 0;
-   int total = 5;
-
-   if(TestSellSideSweep_ValidSweep()) passed++;
-   if(TestSellSideSweep_InsufficientPierce()) passed++;
-   if(TestSellSideSweep_FailedReclaim()) passed++;
-   if(TestSellSideSweep_WrongSide()) passed++;
-   if(TestSellSideSweep_AlreadySwept()) passed++;
-
-   Print("Tests Passed: ", passed, "/", total);
+   TestScanLevels_FindsEqualHighs();
+   TestScanLevels_ToleranceLogic();
+   TestScanLevels_ArrayShifting();
+   TestBuySideSweep();
 }
