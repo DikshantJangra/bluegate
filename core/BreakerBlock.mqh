@@ -21,7 +21,7 @@ struct BreakerZone
 
 class CBreakerBlock
 {
-private:
+protected:
    BreakerZone m_breakers[MAX_BREAKERS];
    int         m_count;
    string      m_symbol;
