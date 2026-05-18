@@ -8,6 +8,7 @@
 #include <Trade\Trade.mqh>
 #include <Trade\PositionInfo.mqh>
 #include <Trade\OrderInfo.mqh>
+#include "../core/PositionManager.mqh"
 
 //--- Inputs
 input double InpRiskPercent      = 1.0;    // Risk % per trade
@@ -71,7 +72,7 @@ void OnTick()
       if(!InpSyntheticMode && !InSession()) goto ManageExisting;
 
       // --- One trade max per symbol ---
-      if(HasOpenPosition() || HasPendingOrder()) goto ManageExisting;
+      if(HasOpenPosition(g_pos, _Symbol, InpMagicNumber) || HasPendingOrder(g_order, _Symbol, InpMagicNumber)) goto ManageExisting;
 
       double entry = GlobalVariableGet("BG_Entry");
       double sl    = GlobalVariableGet("BG_SL");
@@ -218,28 +219,4 @@ int ExpirySeconds()
    if(mode == "SWING")     return InpSwingExpiryHours    * 3600;
    if(mode == "INTRADAY")  return InpIntradayExpiryHours * 3600;
    return InpSwingExpiryHours * 3600; // synthetic: use swing expiry
-}
-
-//+------------------------------------------------------------------+
-bool HasOpenPosition()
-{
-   for(int i = PositionsTotal() - 1; i >= 0; i--)
-   {
-      if(g_pos.SelectByIndex(i))
-         if(g_pos.Symbol() == _Symbol && g_pos.Magic() == InpMagicNumber)
-            return true;
-   }
-   return false;
-}
-
-//+------------------------------------------------------------------+
-bool HasPendingOrder()
-{
-   for(int i = OrdersTotal() - 1; i >= 0; i--)
-   {
-      if(g_order.SelectByIndex(i))
-         if(g_order.Symbol() == _Symbol && g_order.Magic() == InpMagicNumber)
-            return true;
-   }
-   return false;
 }
