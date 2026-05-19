@@ -1,24 +1,23 @@
 //+------------------------------------------------------------------+
 //| MSS.mqh — Market Structure Shift after liquidity sweep          |
 //+------------------------------------------------------------------+
-#pragma once
-#include "SwingStructure.mqh"
+#ifndef BLUEGATE_MSS_MQH
+#define BLUEGATE_MSS_MQH
 
 class CMSS
 {
 private:
    string          m_symbol;
    ENUM_TIMEFRAMES m_tf;
-   CSwingStructure *m_swing;
 
    bool m_bullMSSPending;   // sweep of sell-side happened, watching for break above swing high
    bool m_bullMSSConfirmed; // break above swing high confirmed
    bool m_bearMSSPending;   // sweep of buy-side happened, watching for break below swing low
    bool m_bearMSSConfirmed; // break below swing low confirmed
-   
+
    double m_triggerHigh;    // swing high to break for bullish MSS
    double m_triggerLow;     // swing low to break for bearish MSS
-   
+
    double m_sweepWickLow;
    double m_sweepWickHigh;
    datetime m_bullSweepTime;
@@ -28,17 +27,16 @@ public:
    CMSS() : m_bullMSSPending(false), m_bullMSSConfirmed(false), m_bearMSSPending(false), m_bearMSSConfirmed(false),
             m_triggerHigh(0), m_triggerLow(0), m_sweepWickLow(0), m_sweepWickHigh(0), m_bullSweepTime(0), m_bearSweepTime(0) {}
 
-   void Init(string symbol, ENUM_TIMEFRAMES tf, CSwingStructure *swing)
+   void Init(string symbol, ENUM_TIMEFRAMES tf)
    {
       m_symbol = symbol;
       m_tf     = tf;
-      m_swing  = swing;
    }
 
    // Call after a sell-side sweep confirmed — arm the bullish MSS watch
-   void ArmBullishMSS(double sweepLow, datetime sweepTime)
+   void ArmBullishMSS(double sweepLow, datetime sweepTime, double swingHigh)
    {
-      m_triggerHigh      = m_swing->LastSwingHigh();
+      m_triggerHigh      = swingHigh;
       m_bullMSSPending   = (m_triggerHigh > 0);
       m_bullMSSConfirmed = false;
       m_sweepWickLow     = sweepLow;
@@ -46,9 +44,9 @@ public:
    }
 
    // Call after a buy-side sweep confirmed — arm the bearish MSS watch
-   void ArmBearishMSS(double sweepHigh, datetime sweepTime)
+   void ArmBearishMSS(double sweepHigh, datetime sweepTime, double swingLow)
    {
-      m_triggerLow       = m_swing->LastSwingLow();
+      m_triggerLow       = swingLow;
       m_bearMSSPending   = (m_triggerLow > 0);
       m_bearMSSConfirmed = false;
       m_sweepWickHigh    = sweepHigh;
@@ -58,11 +56,9 @@ public:
    void ResetBullish() { m_bullMSSPending = false; m_bullMSSConfirmed = false; }
    void ResetBearish() { m_bearMSSPending = false; m_bearMSSConfirmed = false; }
 
-   void Update()
+   void Update(double lsh, double lsl)
    {
       // Re-arm automatically from swing module each tick if not yet confirmed
-      double lsh = m_swing->LastSwingHigh();
-      double lsl = m_swing->LastSwingLow();
       if(m_bullMSSPending && !m_bullMSSConfirmed && lsh > 0) m_triggerHigh = lsh;
       if(m_bearMSSPending && !m_bearMSSConfirmed && lsl > 0) m_triggerLow  = lsl;
 
@@ -71,7 +67,7 @@ public:
          if(iClose(m_symbol, m_tf, 1) > m_triggerHigh)
             m_bullMSSConfirmed = true;
       }
-      
+
       if(m_bearMSSPending && !m_bearMSSConfirmed)
       {
          if(iClose(m_symbol, m_tf, 1) < m_triggerLow)
@@ -89,7 +85,7 @@ public:
 
    bool IsBullMSSConfirmed() { return m_bullMSSConfirmed; }
    bool IsBearMSSConfirmed() { return m_bearMSSConfirmed; }
-   
+
    bool IsBullMSSPending() { return m_bullMSSPending; }
    bool IsBearMSSPending() { return m_bearMSSPending; }
 
@@ -101,8 +97,7 @@ public:
    datetime GetBullSweepTime() { return m_bullSweepTime; }
    datetime GetBearSweepTime() { return m_bearSweepTime; }
 
-   // Test Getters
    string GetSymbol() { return m_symbol; }
    ENUM_TIMEFRAMES GetTimeframe() { return m_tf; }
-   CSwingStructure* GetSwing() { return m_swing; }
 };
+#endif

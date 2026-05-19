@@ -1,7 +1,8 @@
 //+------------------------------------------------------------------+
 //| BreakerBlock.mqh — Former OB broken through, now acting as S/R  |
 //+------------------------------------------------------------------+
-#pragma once
+#ifndef BLUEGATE_BREAKER_BLOCK_MQH
+#define BLUEGATE_BREAKER_BLOCK_MQH
 
 #define MAX_BREAKERS 10
 
@@ -163,3 +164,4 @@ public:
       return false;
    }
 };
+#endif

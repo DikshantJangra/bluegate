@@ -55,81 +55,78 @@ int OnInit()
 void OnDeinit(const int reason) {}
 
 //+------------------------------------------------------------------+
-void OnTick()
+void TryPlaceOrder()
 {
-   // --- Read GlobalVariables ---
    if(!GlobalVariableCheck(g_prefix + "Signal_ID")) return;
 
-   ulong sigID    = (ulong)GlobalVariableGet(g_prefix + "Signal_ID");
-   if(TimeCurrent() - (datetime)sigID > ExpirySeconds()) goto ManageExisting;
-   if(sigID == g_lastSignalID) goto ManageExisting;
+   ulong sigID = (ulong)GlobalVariableGet(g_prefix + "Signal_ID");
+   if(TimeCurrent() - (datetime)sigID > ExpirySeconds()) return;
+   if(sigID == g_lastSignalID) return;
 
+   int strength = (int)GlobalVariableGet(g_prefix + "Strength");
+   if(strength < InpMinStrength) return;
+
+   int spread = (int)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD);
+   if(spread > InpMaxSpreadPoints) return;
+
+   if(!InpSyntheticMode && !InSession()) return;
+
+   if(HasOpenPosition(g_pos, _Symbol, InpMagicNumber) || HasPendingOrder(g_order, _Symbol, InpMagicNumber)) return;
+
+   double entry = GlobalVariableGet(g_prefix + "Entry");
+   double sl    = GlobalVariableGet(g_prefix + "SL");
+   double tp1   = GlobalVariableGet(g_prefix + "TP1");
+   double tp2   = GlobalVariableGet(g_prefix + "TP2");
+   double tp3   = GlobalVariableGet(g_prefix + "TP3");
+   bool   isBuy = (GlobalVariableGet(g_prefix + "Signal_Type") > 0);
+
+   double lots = CalcLots(entry, sl);
+   if(lots <= 0) return;
+
+   int stratCode = (int)GlobalVariableGet(g_prefix + "Strategy");
+   string stratName = (stratCode == 1) ? "SMC" : ((stratCode == 2) ? "BREAKER" : "BREAKER (Reversal)");
+   string comment = "BG_" + stratName;
+
+   datetime expiration = TimeCurrent() + ExpirySeconds();
+   double openPrice = entry;
+   bool success = false;
+
+   double stopsLevel = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+
+   if(isBuy)
    {
-      int    strength = (int)GlobalVariableGet(g_prefix + "Strength");
-      if(strength < InpMinStrength) goto ManageExisting;
-
-      // --- Spread filter ---
-      int spread = (int)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD);
-      if(spread > InpMaxSpreadPoints) goto ManageExisting;
-
-      // --- Session filter ---
-      if(!InpSyntheticMode && !InSession()) goto ManageExisting;
-
-      // --- One trade max per symbol ---
-      if(HasOpenPosition(g_pos, _Symbol, InpMagicNumber) || HasPendingOrder(g_order, _Symbol, InpMagicNumber)) goto ManageExisting;
-
-      double entry = GlobalVariableGet(g_prefix + "Entry");
-      double sl    = GlobalVariableGet(g_prefix + "SL");
-      double tp1   = GlobalVariableGet(g_prefix + "TP1");
-      double tp2   = GlobalVariableGet(g_prefix + "TP2");
-      double tp3   = GlobalVariableGet(g_prefix + "TP3");
-      bool   isBuy = (GlobalVariableGet(g_prefix + "Signal_Type") > 0);
-
-      double lots  = CalcLots(entry, sl);
-      if(lots <= 0) goto ManageExisting;
-
-      int stratCode = (int)GlobalVariableGet(g_prefix + "Strategy");
-      string stratName = (stratCode == 1) ? "SMC" : ((stratCode == 2) ? "BREAKER" : "BREAKER (Reversal)");
-      string comment = "BG_" + stratName;
-
-      g_trade.SetTypeTime(ORDER_TIME_SPECIFIED);
-      datetime expiration = TimeCurrent() + ExpirySeconds();
-      double openPrice = entry;
-      bool success = false;
-      
-      double stopsLevel = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
-
-      if(isBuy)
-      {
-         double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
-         if(ask <= entry + stopsLevel)
-            openPrice = ask - stopsLevel - SymbolInfoDouble(_Symbol, SYMBOL_POINT); // anchor below
-         else
-            openPrice = entry;
-
-         success = g_trade.BuyLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
-      }
+      double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+      if(ask <= entry + stopsLevel)
+         openPrice = ask - stopsLevel - SymbolInfoDouble(_Symbol, SYMBOL_POINT);
       else
-      {
-         double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
-         if(bid >= entry - stopsLevel)
-            openPrice = bid + stopsLevel + SymbolInfoDouble(_Symbol, SYMBOL_POINT); // anchor above
-         else
-            openPrice = entry;
+         openPrice = entry;
 
-         success = g_trade.SellLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
-      }
+      success = g_trade.BuyLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
+   }
+   else
+   {
+      double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+      if(bid >= entry - stopsLevel)
+         openPrice = bid + stopsLevel + SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+      else
+         openPrice = entry;
 
-      if(success)
-      {
-         g_pendingTicket = g_trade.ResultOrder();
-         g_lastSignalID = sigID;
-         Print("BLUEGATE order placed: ", isBuy ? "BUY LIMIT" : "SELL LIMIT",
-               " [", stratName, "] @ ", openPrice, " SL:", sl, " TP3:", tp3, " Lots:", lots, " Expiry: ", TimeToString(expiration));
-      }
+      success = g_trade.SellLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
    }
 
-ManageExisting:
+   if(success)
+   {
+      g_pendingTicket = g_trade.ResultOrder();
+      g_lastSignalID  = sigID;
+      Print("BLUEGATE order placed: ", isBuy ? "BUY LIMIT" : "SELL LIMIT",
+            " [", stratName, "] @ ", openPrice, " SL:", sl, " TP3:", tp3, " Lots:", lots, " Expiry: ", TimeToString(expiration));
+   }
+}
+
+//+------------------------------------------------------------------+
+void OnTick()
+{
+   TryPlaceOrder();
    ManageOpenPositions();
 }
 

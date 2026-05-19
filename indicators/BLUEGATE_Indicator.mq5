@@ -7,6 +7,7 @@
 #property indicator_chart_window
 #property indicator_plots 0
 
+
 #include "../core/SwingStructure.mqh"
 #include "../core/LiquiditySweep.mqh"
 #include "../core/FVG.mqh"
@@ -59,7 +60,7 @@ int OnInit()
    g_swing.Init(_Symbol, Period());
    g_liq.Init(_Symbol, Period(), 10);
    g_fvg.Init(_Symbol, Period(), true);
-   g_mss.Init(_Symbol, Period(), &g_swing);
+   g_mss.Init(_Symbol, Period());
    g_bb.Init(_Symbol, Period(), true);
    g_candle.Init(_Symbol, Period());
 
@@ -77,6 +78,8 @@ void OnDeinit(const int reason)
 {
    IndicatorRelease(g_atrHandle);
    ObjectDelete(0, OBJ_BG);
+   ObjectDelete(0, "BG_LogoPanel");
+   ObjectDelete(0, "BG_LogoWatermark");
    // Remove FVG/BB drawn objects
    ObjectsDeleteAll(0, "BG_FVG_");
    ObjectsDeleteAll(0, "BG_BB_");
@@ -114,7 +117,7 @@ int OnCalculate(const int rates_total,
    g_swing.Update();
    g_liq.Update();
    g_fvg.Update();
-   g_mss.Update();
+   g_mss.Update(g_swing.LastSwingHigh(), g_swing.LastSwingLow());
    RegisterOrderBlocks(atr[0]);
    g_bb.Update();
 
@@ -141,12 +144,14 @@ int OnCalculate(const int rates_total,
            {
                if(bullCandle)
                {
+                   CANDLE_PATTERN cpat = g_candle.Detect(1);
+                   bool strongPat = (cpat == CP_MORNING_STAR || cpat == CP_OB_RECLAIM_BULL);
                    isBuy    = true;
                    signal   = true;
                    entry    = g_setup.entry;
                    sl       = g_setup.sl;
                    strategy = g_setup.strategy;
-                   strength = g_setup.strength;
+                   strength = (strongPat && g_setup.strength == 2) ? 3 : g_setup.strength;
                    g_setup.active = false;
                }
            }
@@ -158,12 +163,14 @@ int OnCalculate(const int rates_total,
            {
                if(bearCandle)
                {
+                   CANDLE_PATTERN cpat = g_candle.Detect(1);
+                   bool strongPat = (cpat == CP_EVENING_STAR || cpat == CP_OB_REJECTION_BEAR);
                    isBuy    = false;
                    signal   = true;
                    entry    = g_setup.entry;
                    sl       = g_setup.sl;
                    strategy = g_setup.strategy;
-                   strength = g_setup.strength;
+                   strength = (strongPat && g_setup.strength == 2) ? 3 : g_setup.strength;
                    g_setup.active = false;
                }
            }
@@ -175,7 +182,7 @@ int OnCalculate(const int rates_total,
    {
       if(g_liq.SellSideSweep(sweptLevel))
       {
-         g_mss.ArmBullishMSS(iLow(_Symbol, Period(), 1), iTime(_Symbol, Period(), 1));
+         g_mss.ArmBullishMSS(iLow(_Symbol, Period(), 1), iTime(_Symbol, Period(), 1), g_swing.LastSwingHigh());
       }
       if(g_mss.IsBullMSSConfirmed() && g_fvg.HasActiveFVG(FVG_BULL, g_mss.GetBullSweepTime()))
       {
@@ -195,7 +202,7 @@ int OnCalculate(const int rates_total,
    {
       if(g_liq.BuySideSweep(sweptLevel))
       {
-         g_mss.ArmBearishMSS(iHigh(_Symbol, Period(), 1), iTime(_Symbol, Period(), 1));
+         g_mss.ArmBearishMSS(iHigh(_Symbol, Period(), 1), iTime(_Symbol, Period(), 1), g_swing.LastSwingLow());
       }
       if(g_mss.IsBearMSSConfirmed() && g_fvg.HasActiveFVG(FVG_BEAR, g_mss.GetBearSweepTime()))
       {
@@ -373,79 +380,114 @@ bool HTFBias()
    bool d1Bullish   = (d1Close1 > d1Close2);
    
    bool hasConfluence = (w1Bullish == htfBullish) || (d1Bullish == htfBullish);
-   
-   return htfBullish; // Defaulting to InpHTF bias as required.
+
+   return htfBullish && hasConfluence;
 }
 
 //+------------------------------------------------------------------+
 void DrawBiasBackground(bool bullish)
 {
    ObjectDelete(0, OBJ_BG);
-   ObjectCreate(0, OBJ_BG, OBJ_RECTANGLE_LABEL, 0, 0, 0);
-   ObjectSetInteger(0, OBJ_BG, OBJPROP_XDISTANCE,  0);
-   ObjectSetInteger(0, OBJ_BG, OBJPROP_YDISTANCE,  0);
-   ObjectSetInteger(0, OBJ_BG, OBJPROP_XSIZE,      200);
-   ObjectSetInteger(0, OBJ_BG, OBJPROP_YSIZE,      20);
-   ObjectSetInteger(0, OBJ_BG, OBJPROP_BGCOLOR,    bullish ? clrDarkGreen : clrDarkRed);
-   ObjectSetString(0,  OBJ_BG, OBJPROP_TEXT,       bullish ? " HTF: BULLISH" : " HTF: BEARISH");
-   ObjectSetInteger(0, OBJ_BG, OBJPROP_COLOR,      clrWhite);
-   ObjectSetInteger(0, OBJ_BG, OBJPROP_CORNER,     CORNER_LEFT_UPPER);
+   // Span visible history (200 bars back) to far future (200 bars forward)
+   datetime t1 = iTime(_Symbol, Period(), 200);
+   datetime t2 = iTime(_Symbol, Period(), 0) + PeriodSeconds(Period()) * 200;
+   double   hi = iHigh(_Symbol, Period(), iHighest(_Symbol, Period(), MODE_HIGH, 200, 0)) * 2.0;
+   double   lo = iLow(_Symbol,  Period(), iLowest(_Symbol,  Period(), MODE_LOW,  200, 0)) * 0.5;
+   ObjectCreate(0, OBJ_BG, OBJ_RECTANGLE, 0, t1, hi, t2, lo);
+   ObjectSetInteger(0, OBJ_BG, OBJPROP_COLOR,  bullish ? clrDarkGreen : clrDarkRed);
+   ObjectSetInteger(0, OBJ_BG, OBJPROP_FILL,   true);
+   ObjectSetInteger(0, OBJ_BG, OBJPROP_BACK,   true);
+   ObjectSetInteger(0, OBJ_BG, OBJPROP_WIDTH,  1);
    ChartRedraw(0);
 }
 
 //+------------------------------------------------------------------+
 int CalcStrength(bool isBuy, bool hasFVGorMSS)
 {
-   int score = 1;
-   if(hasFVGorMSS) score++;
-   // Candlestick pattern is now a strict boolean requirement externally,
-   // so we can assume it's present for all valid signals.
-   score++; 
-   return MathMin(score, 3);
+   // BB only = 1 (Moderate), SMC sweep+FVG+MSS = 2 (Strong)
+   // Boosted to 3 (High Probability) at retest if strong candle pattern fires
+   return hasFVGorMSS ? 2 : 1;
+}
+
+//+------------------------------------------------------------------+
+void DrawHLine(string name, double price, color clr, ENUM_LINE_STYLE style)
+{
+   ObjectDelete(0, name);
+   ObjectCreate(0, name, OBJ_HLINE, 0, 0, price);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, name, OBJPROP_STYLE, style);
+   ObjectSetInteger(0, name, OBJPROP_WIDTH, 1);
 }
 
 //+------------------------------------------------------------------+
 void DrawLevels(double entry, double sl, double tp1, double tp2, double tp3, bool isBuy)
 {
-   datetime t0 = iTime(_Symbol, Period(), 0);
-   datetime t1 = t0 + PeriodSeconds(Period()) * 50;
-
-   auto DrawLine = [](string name, double price, color clr, ENUM_LINE_STYLE style)
-   {
-      ObjectDelete(0, name);
-      ObjectCreate(0, name, OBJ_HLINE, 0, 0, price);
-      ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
-      ObjectSetInteger(0, name, OBJPROP_STYLE, style);
-      ObjectSetInteger(0, name, OBJPROP_WIDTH, 1);
-   };
-
    color entryClr = (InpTradingMode == "SWING") ? clrWhite : clrCyan;
 
-   DrawLine("BG_SL_LINE",  sl,   clrRed,        STYLE_DASH);
-   DrawLine("BG_TP1_LINE", tp1,  clrLimeGreen,  STYLE_DASH);
-   DrawLine("BG_TP2_LINE", tp2,  clrLimeGreen,  STYLE_DASH);
-   DrawLine("BG_TP3_LINE", tp3,  clrLimeGreen,  STYLE_DASH);
-   DrawLine("BG_ENTRY_LINE", entry, entryClr,   STYLE_DASH);
+   DrawHLine("BG_SL_LINE",    sl,    clrRed,       STYLE_DASH);
+   DrawHLine("BG_TP1_LINE",   tp1,   clrLimeGreen, STYLE_DASH);
+   DrawHLine("BG_TP2_LINE",   tp2,   clrLimeGreen, STYLE_DASH);
+   DrawHLine("BG_TP3_LINE",   tp3,   clrLimeGreen, STYLE_DASH);
+   DrawHLine("BG_ENTRY_LINE", entry, entryClr,     STYLE_DASH);
    ChartRedraw(0);
+}
+
+//+------------------------------------------------------------------+
+void DrawLogo()
+{
+   string logoRes = "\\Images\\BLUEGATE\\logo.png";
+
+   // Panel logo — top-left corner, above the mode tag
+   if(ObjectFind(0, "BG_LogoPanel") < 0)
+   {
+      ObjectCreate(0, "BG_LogoPanel", OBJ_BITMAP_LABEL, 0, 0, 0);
+      ObjectSetInteger(0, "BG_LogoPanel", OBJPROP_CORNER,     CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, "BG_LogoPanel", OBJPROP_XDISTANCE,  10);
+      ObjectSetInteger(0, "BG_LogoPanel", OBJPROP_YDISTANCE,  10);
+      ObjectSetInteger(0, "BG_LogoPanel", OBJPROP_XSIZE,      80);
+      ObjectSetInteger(0, "BG_LogoPanel", OBJPROP_YSIZE,      80);
+      ObjectSetString(0,  "BG_LogoPanel", OBJPROP_BMPFILE,    logoRes);
+      ObjectSetInteger(0, "BG_LogoPanel", OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, "BG_LogoPanel", OBJPROP_HIDDEN,     true);
+   }
+
+   // Watermark — center of chart, behind candles
+   if(ObjectFind(0, "BG_LogoWatermark") < 0)
+   {
+      int cx = (int)(ChartGetInteger(0, CHART_WIDTH_IN_PIXELS)  / 2) - 75;
+      int cy = (int)(ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS) / 2) - 75;
+      ObjectCreate(0, "BG_LogoWatermark", OBJ_BITMAP_LABEL, 0, 0, 0);
+      ObjectSetInteger(0, "BG_LogoWatermark", OBJPROP_CORNER,     CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, "BG_LogoWatermark", OBJPROP_XDISTANCE,  cx);
+      ObjectSetInteger(0, "BG_LogoWatermark", OBJPROP_YDISTANCE,  cy);
+      ObjectSetInteger(0, "BG_LogoWatermark", OBJPROP_XSIZE,      150);
+      ObjectSetInteger(0, "BG_LogoWatermark", OBJPROP_YSIZE,      150);
+      ObjectSetString(0,  "BG_LogoWatermark", OBJPROP_BMPFILE,    logoRes);
+      ObjectSetInteger(0, "BG_LogoWatermark", OBJPROP_BACK,       true);
+      ObjectSetInteger(0, "BG_LogoWatermark", OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, "BG_LogoWatermark", OBJPROP_HIDDEN,     true);
+   }
 }
 
 //+------------------------------------------------------------------+
 void DrawUIPanel(bool signal, bool isBuy, double entry, double sl, int strength, string strategy)
 {
-   // Mode Tag
+   DrawLogo();
+
+   // Mode Tag — sits below the 80px panel logo
    ObjectCreate(0, "BG_ModeTag", OBJ_LABEL, 0, 0, 0);
    ObjectSetInteger(0, "BG_ModeTag", OBJPROP_CORNER, CORNER_LEFT_UPPER);
    ObjectSetInteger(0, "BG_ModeTag", OBJPROP_XDISTANCE, 10);
-   ObjectSetInteger(0, "BG_ModeTag", OBJPROP_YDISTANCE, 30);
+   ObjectSetInteger(0, "BG_ModeTag", OBJPROP_YDISTANCE, 100);
    ObjectSetString(0, "BG_ModeTag", OBJPROP_TEXT, "Mode: " + InpTradingMode);
    ObjectSetInteger(0, "BG_ModeTag", OBJPROP_COLOR, clrGold);
    ObjectSetInteger(0, "BG_ModeTag", OBJPROP_FONTSIZE, 12);
-   
+
    // Signal Panel
    ObjectCreate(0, "BG_SignalPanel", OBJ_LABEL, 0, 0, 0);
    ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_CORNER, CORNER_LEFT_UPPER);
    ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_XDISTANCE, 10);
-   ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_YDISTANCE, 50);
+   ObjectSetInteger(0, "BG_SignalPanel", OBJPROP_YDISTANCE, 120);
    
    if(signal)
    {

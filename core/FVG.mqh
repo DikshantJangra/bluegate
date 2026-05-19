@@ -1,7 +1,8 @@
 //+------------------------------------------------------------------+
 //| FVG.mqh — Fair Value Gap detection + chart drawing              |
 //+------------------------------------------------------------------+
-#pragma once
+#ifndef BLUEGATE_FVG_MQH
+#define BLUEGATE_FVG_MQH
 
 #define MAX_FVGS 20
 
@@ -172,3 +173,4 @@ public:
       return false;
    }
 };
+#endif

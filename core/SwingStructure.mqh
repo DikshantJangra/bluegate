@@ -1,7 +1,8 @@
 //+------------------------------------------------------------------+
 //| SwingStructure.mqh — 3-bar pivot swing detection                 |
 //+------------------------------------------------------------------+
-#pragma once
+#ifndef BLUEGATE_SWING_STRUCTURE_MQH
+#define BLUEGATE_SWING_STRUCTURE_MQH
 
 #define MAX_SWINGS 5
 
@@ -144,3 +145,4 @@ public:
       return m_swings[real_idx];
    }
 };
+#endif

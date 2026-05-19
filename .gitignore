@@ -16,3 +16,7 @@ Thumbs.db
 .idea/
 tests/test_fvg
 mql5_test_framework
+
+CLAUDE.md
+/.agents/
+/.gemini/

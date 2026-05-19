@@ -1,7 +1,8 @@
 //+------------------------------------------------------------------+
 //| LiquiditySweep.mqh — Equal highs/lows + sweep detection         |
 //+------------------------------------------------------------------+
-#pragma once
+#ifndef BLUEGATE_LIQUIDITY_SWEEP_MQH
+#define BLUEGATE_LIQUIDITY_SWEEP_MQH
 
 #define MAX_EQ_LEVELS 10
 
@@ -11,6 +12,7 @@ struct EqualLevel
    datetime  time;
    bool      isBuySide;   // true = equal high (buy-side liquidity)
    bool      swept;
+   double    sweepWick;   // wick extreme of the sweep candle (iLow for sell-side, iHigh for buy-side)
 };
 
 class CLiquiditySweep
@@ -21,6 +23,7 @@ private:
    string     m_symbol;
    ENUM_TIMEFRAMES m_tf;
    double     m_tolerancePips;
+   double     m_lastSweepWick;
 
    double PipSize()
    {
@@ -58,7 +61,7 @@ private:
    }
 
 public:
-   CLiquiditySweep() : m_count(0), m_tolerancePips(10) {}
+   CLiquiditySweep() : m_count(0), m_tolerancePips(10), m_lastSweepWick(0) {}
 
    void Init(string symbol, ENUM_TIMEFRAMES tf, double tolerancePips = 10)
    {
@@ -126,13 +129,17 @@ public:
          // Wick pierced above level, but close came back below it
          if(high > lvl + tol && close < lvl)
          {
-            m_levels[i].swept = true;
+            m_levels[i].swept     = true;
+            m_levels[i].sweepWick = high;
+            m_lastSweepWick       = high;
             sweptLevel = lvl;
             return true;
          }
       }
       return false;
    }
+
+   double LastSweepWick() { return m_lastSweepWick; }
 
    // Returns true if current bar swept a sell-side liquidity level
    bool SellSideSweep(double &sweptLevel)
@@ -147,7 +154,9 @@ public:
          double lvl = m_levels[i].price;
          if(low < lvl - tol && close > lvl)
          {
-            m_levels[i].swept = true;
+            m_levels[i].swept     = true;
+            m_levels[i].sweepWick = low;
+            m_lastSweepWick       = low;
             sweptLevel = lvl;
             return true;
          }
@@ -155,3 +164,4 @@ public:
       return false;
    }
 };
+#endif

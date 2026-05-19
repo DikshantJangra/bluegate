@@ -1,7 +1,8 @@
 //+------------------------------------------------------------------+
 //| CandleFilter.mqh — Candlestick pattern detection                |
 //+------------------------------------------------------------------+
-#pragma once
+#ifndef BLUEGATE_CANDLE_FILTER_MQH
+#define BLUEGATE_CANDLE_FILTER_MQH
 
 enum CANDLE_PATTERN
 {
@@ -126,3 +127,4 @@ public:
       return (p == CP_SHOOTING_STAR || p == CP_BEAR_ENGULF || p == CP_EVENING_STAR || p == CP_OB_REJECTION_BEAR);
    }
 };
+#endif
