@@ -58,10 +58,6 @@ public:
 
    void Update(double lsh, double lsl)
    {
-      // Re-arm automatically from swing module each tick if not yet confirmed
-      if(m_bullMSSPending && !m_bullMSSConfirmed && lsh > 0) m_triggerHigh = lsh;
-      if(m_bearMSSPending && !m_bearMSSConfirmed && lsl > 0) m_triggerLow  = lsl;
-
       if(m_bullMSSPending && !m_bullMSSConfirmed)
       {
          if(iClose(m_symbol, m_tf, 1) > m_triggerHigh)

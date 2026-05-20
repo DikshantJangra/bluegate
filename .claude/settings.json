@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(iconv -f utf-16le -t utf-8)"
+    ]
+  }
+}

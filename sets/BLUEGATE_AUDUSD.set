@@ -1,4 +1,3 @@
-; BLUEGATE EA — AUDUSD | A-5 | Sydney-London overlap | ATR mult 1.1x
 InpRiskPercent=0.75
 InpTradingMode=SWING
 InpMinStrength=2

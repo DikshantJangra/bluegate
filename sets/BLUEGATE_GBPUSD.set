@@ -1,5 +1,5 @@
-; BLUEGATE EA — GBPUSD | A-2 | London only | Target: ≥90% WR | ATR mult 1.4x
 InpRiskPercent=0.75
+InpTPMultiplier=0.5
 InpTradingMode=SWING
 InpMinStrength=2
 InpMaxSpreadPoints=20

@@ -4,7 +4,7 @@
 #ifndef BLUEGATE_FVG_MQH
 #define BLUEGATE_FVG_MQH
 
-#define MAX_FVGS 20
+#define MAX_FVGS 50
 
 enum ENUM_FVG_TYPE { FVG_NONE, FVG_BULL, FVG_BEAR };
 
@@ -79,61 +79,66 @@ public:
    ENUM_TIMEFRAMES Timeframe() { return m_tf; }
    bool IsDrawObjects() { return m_drawObjects; }
 
+   void AddFVG(FVGZone &fvg)
+   {
+      if(m_count < MAX_FVGS)
+      {
+         m_fvgs[m_count] = fvg;
+         DrawRect(m_count);
+         m_count++;
+      }
+      else
+      {
+         for(int i = 0; i < MAX_FVGS - 1; i++)
+            m_fvgs[i] = m_fvgs[i+1];
+         m_fvgs[MAX_FVGS-1] = fvg;
+         DrawRect(MAX_FVGS-1);
+      }
+   }
+
    void Update()
    {
-      // Scan bar[1] as the displacement candle (confirmed bar)
-      // Bullish FVG: gap between candle[2].high and candle[0].low, candle[1] strong bull
-      // Bearish FVG: gap between candle[2].low  and candle[0].high, candle[1] strong bear
+      // Use bar[2] as displacement (all three bars confirmed: 3, 2, 1)
+      // Bullish FVG: gap between bar[3].high and bar[1].low, bar[2] strong bull
+      // Bearish FVG: gap between bar[3].low  and bar[1].high, bar[2] strong bear
 
-      double c1_open  = iOpen(m_symbol,  m_tf, 1);
-      double c1_close = iClose(m_symbol, m_tf, 1);
-      double c1_body  = MathAbs(c1_close - c1_open);
-      double c1_range = iHigh(m_symbol,  m_tf, 1) - iLow(m_symbol, m_tf, 1);
+      double c2_open  = iOpen(m_symbol,  m_tf, 2);
+      double c2_close = iClose(m_symbol, m_tf, 2);
+      double c2_body  = MathAbs(c2_close - c2_open);
+      double c2_range = iHigh(m_symbol,  m_tf, 2) - iLow(m_symbol, m_tf, 2);
 
-      bool strongBull = (c1_close > c1_open && c1_body > c1_range * 0.6);
-      bool strongBear = (c1_close < c1_open && c1_body > c1_range * 0.6);
+      bool strongBull = (c2_close > c2_open && c2_body > c2_range * 0.6);
+      bool strongBear = (c2_close < c2_open && c2_body > c2_range * 0.6);
 
-      double h2 = iHigh(m_symbol, m_tf, 2);
-      double l0 = iLow(m_symbol,  m_tf, 0);
-      double l2 = iLow(m_symbol,  m_tf, 2);
-      double h0 = iHigh(m_symbol, m_tf, 0);
+      double h3 = iHigh(m_symbol, m_tf, 3);
+      double l1 = iLow(m_symbol,  m_tf, 1);
+      double l3 = iLow(m_symbol,  m_tf, 3);
+      double h1 = iHigh(m_symbol, m_tf, 1);
 
-      if(strongBull && l0 > h2)
+      if(strongBull && l1 > h3)
       {
          FVGZone fvg;
-         fvg.bottom   = h2;
-         fvg.top      = l0;
+         fvg.bottom   = h3;
+         fvg.top      = l1;
          fvg.midpoint = (fvg.top + fvg.bottom) / 2.0;
-         fvg.time     = iTime(m_symbol, m_tf, 2);
+         fvg.time     = iTime(m_symbol, m_tf, 3);
          fvg.type     = FVG_BULL;
          fvg.filled   = false;
          fvg.rectName = m_objCounter++;
-
-         if(m_count < MAX_FVGS)
-         {
-            m_fvgs[m_count] = fvg;
-            DrawRect(m_count);
-            m_count++;
-         }
+         AddFVG(fvg);
       }
 
-      if(strongBear && h0 < l2)
+      if(strongBear && h1 < l3)
       {
          FVGZone fvg;
-         fvg.top      = l2;
-         fvg.bottom   = h0;
+         fvg.top      = l3;
+         fvg.bottom   = h1;
          fvg.midpoint = (fvg.top + fvg.bottom) / 2.0;
-         fvg.time     = iTime(m_symbol, m_tf, 2);
+         fvg.time     = iTime(m_symbol, m_tf, 3);
          fvg.type     = FVG_BEAR;
          fvg.filled   = false;
          fvg.rectName = m_objCounter++;
-
-         if(m_count < MAX_FVGS)
-         {
-            m_fvgs[m_count] = fvg;
-            DrawRect(m_count);
-            m_count++;
-         }
+         AddFVG(fvg);
       }
 
       // Mark filled if price has traded through midpoint

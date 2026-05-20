@@ -37,7 +37,7 @@ private:
       // Check if already tracked within tolerance
       double tol = m_tolerancePips * PipSize();
       for(int i = 0; i < m_count; i++)
-         if(m_levels[i].isBuySide == isBuySide && MathAbs(m_levels[i].price - price) <= tol)
+         if(!m_levels[i].swept && m_levels[i].isBuySide == isBuySide && MathAbs(m_levels[i].price - price) <= tol)
             return;
 
       if(m_count < MAX_EQ_LEVELS)

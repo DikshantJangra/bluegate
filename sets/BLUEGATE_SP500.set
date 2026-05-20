@@ -1,4 +1,3 @@
-; BLUEGATE EA — SP500
 InpRiskPercent=1.0
 InpTradingMode=INTRADAY
 InpMinStrength=2

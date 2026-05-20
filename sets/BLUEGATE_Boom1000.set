@@ -1,4 +1,3 @@
-; BLUEGATE EA — Boom 1000 Index (Deriv)
 InpRiskPercent=0.5
 InpTradingMode=SYNTHETIC
 InpMinStrength=3

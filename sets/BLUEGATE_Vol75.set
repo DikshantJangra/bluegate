@@ -1,4 +1,3 @@
-; BLUEGATE EA — Volatility 75 Index | B-21 | Deriv Synthetic | 24/7
 InpRiskPercent=0.5
 InpTradingMode=SYNTHETIC
 InpMinStrength=2

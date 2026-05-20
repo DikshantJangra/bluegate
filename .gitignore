@@ -20,3 +20,6 @@ mql5_test_framework
 CLAUDE.md
 /.agents/
 /.gemini/
+
+# Reference repos and research material
+/references/

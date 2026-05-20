@@ -1,4 +1,3 @@
-; BLUEGATE EA — GBPJPY | A-9 | London only | ATR mult 1.6x
 InpRiskPercent=0.5
 InpTradingMode=SWING
 InpMinStrength=3

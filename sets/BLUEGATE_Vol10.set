@@ -1,4 +1,3 @@
-; BLUEGATE EA — Volatility 10 Index (Deriv)
 InpRiskPercent=1.0
 InpTradingMode=SYNTHETIC
 InpMinStrength=2
