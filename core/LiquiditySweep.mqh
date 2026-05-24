@@ -140,6 +140,7 @@ public:
    }
 
    double LastSweepWick() { return m_lastSweepWick; }
+   void   RegisterLevel(double price, datetime t, bool isBuySide) { AddLevel(price, t, isBuySide); }
 
    // Returns true if current bar swept a sell-side liquidity level
    bool SellSideSweep(double &sweptLevel)

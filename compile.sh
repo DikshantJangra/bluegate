@@ -15,6 +15,7 @@ rsync -a --delete \
   --exclude='.git' \
   --exclude='configs' \
   --exclude='reports/*.html' \
+  --exclude='*.ex5' \
   "$PROJECT_DIR/" "$MT5_BLUEGATE/"
 
 echo "--- Compiling BLUEGATE_Indicator ---"

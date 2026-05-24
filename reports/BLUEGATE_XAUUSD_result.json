@@ -1,0 +1,12 @@
+{
+  "symbol": "XAUUSD",
+  "period": "PERIOD_H1",
+  "profit": 925.21,
+  "trades": 12,
+  "wins": 7,
+  "losses": 5,
+  "win_rate": 58.33,
+  "profit_factor": 1.4097,
+  "max_dd_pct": 13.73,
+  "sharpe": 0.3796
+}

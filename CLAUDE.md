@@ -27,6 +27,16 @@
 
 ---
 
+## Build & Deploy Workflow
+
+**Sync is automatic** — `compile.sh` rsyncs the entire project (`core/`, `experts/`, `sets/`, etc.) to the MT5 Wine directory (`MQL5/Experts/BLUEGATE/`) every run. After any code change, just run `bash compile.sh` to push files — no manual copy-paste needed.
+
+**Compile must be done inside MT5** — headless `metaeditor64.exe` via Wine does not produce `.ex5` output without the terminal running. After syncing, open MT5 → MetaEditor (F4) → open `BLUEGATE_EA.mq5` → F7 to compile.
+
+**Backtest runs via terminal** — after `.ex5` is produced: `bash backtest.sh GBPUSD`. The ini file (`configs/BLUEGATE_GBPUSD.ini`) `Inputs=` line overrides the `.set` file — keep both in sync when changing parameters.
+
+---
+
 ## Speed Hacks
 
 **Reuse aggressively** — every module built for EURUSD works for all 18 pairs. Only the SET file changes per pair.

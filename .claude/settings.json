@@ -1,7 +1,40 @@
 {
   "permissions": {
     "allow": [
-      "Bash(iconv -f utf-16le -t utf-8)"
+      "Bash(iconv -f utf-16le -t utf-8)",
+      "Bash('/Applications/MetaTrader 5.app/Contents/SharedSupport/wine/bin/wine' 'C:\\\\Program Files\\\\MetaTrader 5\\\\metaeditor64.exe' /?)",
+      "Bash('/Applications/MetaTrader 5.app/Contents/SharedSupport/wine/bin/wine' 'C:\\\\Program Files\\\\MetaTrader 5\\\\metaeditor64.exe' /help)",
+      "Bash('/Applications/MetaTrader 5.app/Contents/SharedSupport/wine/bin/wine' 'C:/Program Files/MetaTrader 5/metaeditor64.exe' '/compile:C:/Program Files/MetaTrader 5/MQL5/Experts/Examples/MACD/MACD Sample.mq5' /log)",
+      "Bash('/Applications/MetaTrader 5.app/Contents/SharedSupport/wine/bin/wine' 'C:/Program Files/MetaTrader 5/metaeditor64.exe' '/compile:C:/Program Files/MetaTrader 5/MQL5/Experts/BLUEGATE/experts/BLUEGATE_EA.mq5' /log)",
+      "Bash(rsync -a /Users/dikshantjangra/Documents/projects/BLUEGATE/experts/BLUEGATE_EA.mq5 '/Users/dikshantjangra/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5/MQL5/Experts/BLUEGATE/experts/BLUEGATE_EA.mq5')",
+      "Bash(grep -i 'error\\\\|fail\\\\|cannot\\\\|expert\\\\|tester\\\\|BLUEGATE' '__TRACKED_VAR__/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5/logs/20260520.log')",
+      "Bash(grep -n 'OnTester\\\\|json\\\\|JSON\\\\|result\\\\|WriteFile\\\\|FileOpen' '__TRACKED_VAR__/Library/Application Support/net.metaquotes.wine.metatrader5/drive_c/Program Files/MetaTrader 5/MQL5/Experts/BLUEGATE/experts/BLUEGATE_EA.mq5')",
+      "Bash(bash /Users/dikshantjangra/Documents/projects/BLUEGATE/compile.sh)",
+      "Bash(bash backtest.sh EURUSD)",
+      "Bash(bash backtest.sh)",
+      "Bash(bash backtest.sh NZDUSD)",
+      "Bash(bash backtest.sh US30)",
+      "Bash(bash backtest.sh NAS100)",
+      "Bash(bash backtest.sh SP500)",
+      "Bash(sed -i '' 's/InpLondonStartHour=7||InpLondonEndHour=9/InpLondonStartHour=8||InpLondonEndHour=10/' BLUEGATE_EURUSD.ini)",
+      "Bash(sed -i '' 's/InpNYStartHour=13||InpNYEndHour=16/InpNYStartHour=13||InpNYEndHour=16/' BLUEGATE_EURUSD.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=0||InpLondonEndHour=9/InpLondonStartHour=0||InpLondonEndHour=0/' BLUEGATE_USDJPY.ini)",
+      "Bash(sed -i '' 's/InpNYStartHour=13||InpNYEndHour=16/InpNYStartHour=13||InpNYEndHour=16/' BLUEGATE_USDJPY.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=7||InpLondonEndHour=9/InpLondonStartHour=0||InpLondonEndHour=0/' BLUEGATE_USDCHF.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=0||InpLondonEndHour=0||InpNYStartHour=13||InpNYEndHour=16||InpMagicNumber=202503/InpLondonStartHour=7||InpLondonEndHour=10||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202503/' configs/BLUEGATE_USDJPY.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=0||InpLondonEndHour=0||InpNYStartHour=13||InpNYEndHour=16||InpMagicNumber=202504/InpLondonStartHour=7||InpLondonEndHour=10||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202504/' configs/BLUEGATE_USDCHF.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=7||InpLondonEndHour=10||InpNYStartHour=13||InpNYEndHour=16||InpMagicNumber=202508/InpLondonStartHour=7||InpLondonEndHour=9||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202508/' configs/BLUEGATE_EURJPY.ini)",
+      "Bash(sed -i '' 's/InpATRMultiplier=2.0||InpTradingMode=SWING||InpMinStrength=3||InpMaxSpreadPoints=30||InpSwingExpiryHours=4||InpIntradayExpiryHours=2||InpSyntheticMode=false||InpLondonStartHour=7||InpLondonEndHour=9||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202509/InpATRMultiplier=2.5||InpTradingMode=SWING||InpMinStrength=3||InpMaxSpreadPoints=30||InpSwingExpiryHours=4||InpIntradayExpiryHours=2||InpSyntheticMode=false||InpLondonStartHour=7||InpLondonEndHour=9||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202509/' configs/BLUEGATE_GBPJPY.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=0||InpLondonEndHour=9||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202505/InpLondonStartHour=7||InpLondonEndHour=10||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202505/' configs/BLUEGATE_AUDUSD.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=7||InpLondonEndHour=10||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202503/InpLondonStartHour=0||InpLondonEndHour=3||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202503/' configs/BLUEGATE_USDJPY.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=7||InpLondonEndHour=10||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202505/InpLondonStartHour=0||InpLondonEndHour=9||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202505/' configs/BLUEGATE_AUDUSD.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=7||InpLondonEndHour=9||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202509/InpLondonStartHour=0||InpLondonEndHour=3||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202509/' configs/BLUEGATE_GBPJPY.ini)",
+      "Bash(sed -i '' 's/InpLondonStartHour=7||InpLondonEndHour=9||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202508/InpLondonStartHour=7||InpLondonEndHour=10||InpNYStartHour=0||InpNYEndHour=0||InpMagicNumber=202508/' configs/BLUEGATE_EURJPY.ini)",
+      "Bash(bash backtest.sh AUDUSD)",
+      "Bash(bash backtest.sh Boom1000)",
+      "Bash(python3 -c ' *)",
+      "Bash(iconv -f UTF-16LE -t UTF-8 /Users/dikshantjangra/Documents/projects/BLUEGATE/reports/ReportTester-5050637154.html)",
+      "Bash(grep -v \"^--$\")"
     ]
   }
 }

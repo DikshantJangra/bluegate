@@ -1,0 +1,12 @@
+{
+  "symbol": "GBPJPY",
+  "period": "PERIOD_H1",
+  "profit": 126.87,
+  "trades": 5,
+  "wins": 4,
+  "losses": 1,
+  "win_rate": 80.00,
+  "profit_factor": 3.7970,
+  "max_dd_pct": 0.45,
+  "sharpe": 0.1613
+}

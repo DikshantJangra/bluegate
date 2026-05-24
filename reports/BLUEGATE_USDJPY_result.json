@@ -1,0 +1,12 @@
+{
+  "symbol": "USDJPY",
+  "period": "PERIOD_H1",
+  "profit": 279.87,
+  "trades": 5,
+  "wins": 4,
+  "losses": 1,
+  "win_rate": 80.00,
+  "profit_factor": 3.9773,
+  "max_dd_pct": 0.92,
+  "sharpe": 0.2144
+}

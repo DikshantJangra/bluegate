@@ -1,12 +1,14 @@
 InpRiskPercent=1.0
+InpTPMultiplier=1.5
+InpATRMultiplier=1.3
 InpTradingMode=SWING
 InpMinStrength=2
 InpMaxSpreadPoints=18
-InpSwingExpiryHours=4
+InpSwingExpiryHours=24
 InpIntradayExpiryHours=2
 InpSyntheticMode=false
 InpLondonStartHour=7
 InpLondonEndHour=9
-InpNYStartHour=0
-InpNYEndHour=0
+InpNYStartHour=13
+InpNYEndHour=16
 InpMagicNumber=202503

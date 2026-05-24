@@ -11,9 +11,7 @@ CONFIGS_DIR="$PROJECT_DIR/configs"
 REPORTS_DIR="$PROJECT_DIR/reports"
 mkdir -p "$REPORTS_DIR"
 
-# OnTester() writes JSON relative to the Expert's directory (portable Wine layout)
-MQL5_FILES="$WINEPREFIX/drive_c/Program Files/MetaTrader 5/MQL5/Experts/BLUEGATE/reports"
-mkdir -p "$MQL5_FILES"
+TESTER_BASE="$WINEPREFIX/drive_c/Program Files/MetaTrader 5/Tester"
 
 # MT5 always loads this cached .set file — we overwrite it per pair before each run
 MT5_PROFILE_SET="$WINEPREFIX/drive_c/Program Files/MetaTrader 5/MQL5/Profiles/Tester/BLUEGATE_EA.set"
@@ -49,9 +47,9 @@ with open(dst, 'wb') as f:
 PYEOF
   fi
 
-  # Remove stale JSON result
   sym="${stem#BLUEGATE_}"
-  rm -f "$MQL5_FILES/BLUEGATE_${sym}_result.json"
+  # Remove stale JSON from all tester agent sandboxes
+  find "$TESTER_BASE" -name "BLUEGATE_${sym}_result.json" -delete 2>/dev/null || true
 
   # ShutdownTerminal=1 in ini — exits after test; OnTester() writes JSON before exit
   WINEDLLOVERRIDES="mmdevapi=disabled" WINEDEBUG="-all" \
@@ -75,9 +73,9 @@ PYEOF
   fi
   wait $WINE_PID 2>/dev/null || true
 
-  # Collect JSON result written by OnTester()
-  json="$MQL5_FILES/BLUEGATE_${sym}_result.json"
-  if [[ -f "$json" ]]; then
+  # Collect JSON result written by OnTester() — search all tester agent sandboxes
+  json=$(find "$TESTER_BASE" -name "BLUEGATE_${sym}_result.json" 2>/dev/null | head -1)
+  if [[ -n "$json" ]]; then
     cp "$json" "$REPORTS_DIR/"
     echo "    result: $(cat "$json")"
   else

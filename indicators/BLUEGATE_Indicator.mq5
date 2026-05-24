@@ -80,11 +80,12 @@ void OnDeinit(const int reason)
    ObjectDelete(0, OBJ_BG);
    ObjectDelete(0, "BG_LogoPanel");
    ObjectDelete(0, "BG_LogoWatermark");
-   // Remove FVG/BB drawn objects
    ObjectsDeleteAll(0, "BG_FVG_");
    ObjectsDeleteAll(0, "BG_BB_");
    ObjectsDeleteAll(0, "BG_SL_");
    ObjectsDeleteAll(0, "BG_TP_");
+   ObjectsDeleteAll(0, "BG_HIST_");
+   ObjectsDeleteAll(0, "BG_ARW_");
 }
 
 //+------------------------------------------------------------------+
@@ -99,6 +100,9 @@ int OnCalculate(const int rates_total,
                 const long &volume[],
                 const int &spread[])
 {
+   // First load — draw historical signals
+   if(prev_calculated == 0) ScanHistory(300);
+
    // Only process on new bar
    if(time[rates_total - 1] == g_lastBarTime) return rates_total;
    g_lastBarTime = time[rates_total - 1];
@@ -261,6 +265,17 @@ int OnCalculate(const int rates_total,
       tp3 = entry - slDist * 3.0;
    }
 
+   // --- Draw signal arrow ---
+   string arwName = "BG_ARW_" + IntegerToString((int)TimeCurrent());
+   datetime arwTime = iTime(_Symbol, Period(), 1);
+   double   arwPrice = isBuy ? iLow(_Symbol, Period(), 1) - slDist * 0.3
+                              : iHigh(_Symbol, Period(), 1) + slDist * 0.3;
+   ObjectCreate(0, arwName, OBJ_ARROW, 0, arwTime, arwPrice);
+   ObjectSetInteger(0, arwName, OBJPROP_ARROWCODE, isBuy ? 233 : 234);
+   ObjectSetInteger(0, arwName, OBJPROP_COLOR,     isBuy ? clrDodgerBlue : clrOrangeRed);
+   ObjectSetInteger(0, arwName, OBJPROP_WIDTH,     3);
+   ObjectSetInteger(0, arwName, OBJPROP_SELECTABLE, false);
+
    // --- Draw levels ---
    DrawLevels(entry, sl, tp1, tp2, tp3, isBuy);
 
@@ -288,7 +303,7 @@ int OnCalculate(const int rates_total,
    if(InpAlertsEnabled)
    {
       string dir      = isBuy ? "BUY LIMIT" : "SELL LIMIT";
-      string strLabel = strength == 3 ? "HIGH PROBABILITY" : (strength == 2 ? "STRONG" : "MODERATE");
+      string strLabel = strength == 3 ? "HIGH PROBABILITY" : (strength == 2 ? "STRONG" : (strength == 1 ? "MODERATE" : "WEAK"));
       string strat    = strategy == "SMC" ? "Sweep+FVG" : "Breaker Block";
       string tfStr    = StringFormat("%dM", PeriodSeconds(Period()) / 60);
       string msg = StringFormat("BLUE GATE AI [%s]: %s on %s | Entry: %.5f | SL: %.5f | TP1: %.5f | Strength: %s | Strategy: %s | TF: %s",
@@ -298,6 +313,76 @@ int OnCalculate(const int rates_total,
    }
 
    return rates_total;
+}
+
+//+------------------------------------------------------------------+
+void ScanHistory(int lookback)
+{
+   double atrBuf[];
+   ArraySetAsSeries(atrBuf, true);
+   int copied = CopyBuffer(g_atrHandle, 0, 0, lookback, atrBuf);
+   if(copied < 10) return;
+
+   for(int i = MathMin(copied - 2, lookback - 1); i >= 2; i--)
+   {
+      double atr = atrBuf[i];
+      if(atr <= 0) continue;
+
+      double o = iOpen(_Symbol,  Period(), i);
+      double c = iClose(_Symbol, Period(), i);
+      double h = iHigh(_Symbol,  Period(), i);
+      double l = iLow(_Symbol,   Period(), i);
+      if(MathAbs(c - o) < atr * 0.7) continue;
+
+      bool isBull = (c > o);
+
+      // HTF bias at this historical bar
+      double htfC1 = iClose(_Symbol, InpHTF, i + 1);
+      double htfC2 = iClose(_Symbol, InpHTF, i + 2);
+      bool   bias  = (htfC1 > htfC2);
+
+      // Look for a swept swing in the 3-10 bars before this candle
+      bool sweptLow = false, sweptHigh = false;
+      for(int j = i + 2; j <= i + 10 && j < copied - 1; j++)
+      {
+         double jl = iLow(_Symbol,  Period(), j);
+         double jh = iHigh(_Symbol, Period(), j);
+         double jlP = iLow(_Symbol,  Period(), j + 1);
+         double jlN = iLow(_Symbol,  Period(), j - 1);
+         double jhP = iHigh(_Symbol, Period(), j + 1);
+         double jhN = iHigh(_Symbol, Period(), j - 1);
+
+         if(jl < jlP && jl < jlN && l < jl) { sweptLow  = true; break; }
+         if(jh > jhP && jh > jhN && h > jh) { sweptHigh = true; break; }
+      }
+
+      string name = "";
+      if(isBull && sweptLow && bias)
+      {
+         name = "BG_HIST_BUY_" + IntegerToString(i);
+         if(ObjectFind(0, name) < 0)
+         {
+            ObjectCreate(0, name, OBJ_ARROW, 0, iTime(_Symbol, Period(), i), l - atr * 0.5);
+            ObjectSetInteger(0, name, OBJPROP_ARROWCODE, 233);
+            ObjectSetInteger(0, name, OBJPROP_COLOR,     clrDodgerBlue);
+            ObjectSetInteger(0, name, OBJPROP_WIDTH,     2);
+            ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+         }
+      }
+      else if(!isBull && sweptHigh && !bias)
+      {
+         name = "BG_HIST_SELL_" + IntegerToString(i);
+         if(ObjectFind(0, name) < 0)
+         {
+            ObjectCreate(0, name, OBJ_ARROW, 0, iTime(_Symbol, Period(), i), h + atr * 0.5);
+            ObjectSetInteger(0, name, OBJPROP_ARROWCODE, 234);
+            ObjectSetInteger(0, name, OBJPROP_COLOR,     clrOrangeRed);
+            ObjectSetInteger(0, name, OBJPROP_WIDTH,     2);
+            ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+         }
+      }
+   }
+   ChartRedraw(0);
 }
 
 //+------------------------------------------------------------------+

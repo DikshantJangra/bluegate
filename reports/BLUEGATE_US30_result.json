@@ -1,0 +1,12 @@
+{
+  "symbol": "US30",
+  "period": "PERIOD_H1",
+  "profit": 811.11,
+  "trades": 96,
+  "wins": 51,
+  "losses": 45,
+  "win_rate": 53.13,
+  "profit_factor": 1.1968,
+  "max_dd_pct": 5.70,
+  "sharpe": 1.8224
+}

@@ -1,0 +1,12 @@
+{
+  "symbol": "XAGUSD",
+  "period": "PERIOD_H1",
+  "profit": 890.78,
+  "trades": 14,
+  "wins": 8,
+  "losses": 6,
+  "win_rate": 57.14,
+  "profit_factor": 1.2681,
+  "max_dd_pct": 9.85,
+  "sharpe": 0.3739
+}

@@ -15,10 +15,12 @@
 #include "../core/FVG.mqh"
 #include "../core/MSS.mqh"
 #include "../core/BreakerBlock.mqh"
+#include "../core/CandleFilter.mqh"
 
 //--- Inputs
 input double InpRiskPercent      = 1.0;    // Risk % per trade
 input double InpTPMultiplier     = 1.0;    // TP as multiple of SL distance (e.g. 0.5 = half-R)
+input double InpATRMultiplier    = 1.0;    // ATR multiplier for SL buffer (pair-specific)
 input string InpTradingMode      = "SWING";// SWING | INTRADAY | SYNTHETIC
 input int    InpMinStrength      = 2;      // Min signal strength (1-3)
 input int    InpMaxSpreadPoints  = 15;     // Max spread in points (15 = 1.5 pips)
@@ -54,6 +56,8 @@ CLiquiditySweep g_btSweep;
 CFVG            g_btFVG;
 CMSS            g_btMSS;
 CBreakerBlock   g_btBB;
+CCandleFilter   g_btCandle;
+int             g_atrHandle = INVALID_HANDLE;
 datetime        g_lastBar = 0;
 ulong           g_btSigCounter = 0;
 datetime        g_lastBullOBTime = 0;
@@ -79,12 +83,14 @@ int OnInit()
    {
       ENUM_TIMEFRAMES etf = EntryTF();
       g_btSwing.Init(_Symbol, etf);
-      g_btHTFSwing.Init(_Symbol, PERIOD_D1);
-      g_btH4Swing.Init(_Symbol, PERIOD_H4);
+      g_btHTFSwing.Init(_Symbol, PERIOD_W1);
+      g_btH4Swing.Init(_Symbol, PERIOD_D1);
       g_btSweep.Init(_Symbol, etf);
       g_btFVG.Init(_Symbol, etf, false);   // no drawing in backtest
       g_btMSS.Init(_Symbol, etf);
       g_btBB.Init(_Symbol, etf, false);
+      g_btCandle.Init(_Symbol, etf);
+      g_atrHandle = iATR(_Symbol, etf, 14);
       g_lastBar = 0;
    }
    else
@@ -178,20 +184,20 @@ void BT_RunAnalysis()
    g_btMSS.Update(lsh, lsl);
    g_btBB.Update();
 
-   double htfBias = 0; // +1 bullish, -1 bearish, 0 neutral
-   if(g_btHTFSwing.IsHigherHigh())       htfBias =  1;
-   else if(g_btHTFSwing.IsLowerLow())    htfBias = -1;
-
-   // H4 bias: Higher Low = bullish structure, Lower High = bearish structure
-   double h4Bias = 0;
+   // Register swing pivots as additional liquidity targets
    {
-      double h4LL = g_btH4Swing.LastSwingLow();
-      double h4PL = g_btH4Swing.PrevSwingLow();
-      double h4LH = g_btH4Swing.LastSwingHigh();
-      double h4PH = g_btH4Swing.PrevSwingHigh();
-      if(h4LL > 0 && h4PL > 0 && h4LL > h4PL) h4Bias =  1; // Higher Low
-      if(h4LH > 0 && h4PH > 0 && h4LH < h4PH) h4Bias = -1; // Lower High
+      double swSH = g_btSwing.LastSwingHigh();
+      double swSL = g_btSwing.LastSwingLow();
+      if(swSH > 0) g_btSweep.RegisterLevel(swSH, iTime(_Symbol, EntryTF(), 2), true);
+      if(swSL > 0) g_btSweep.RegisterLevel(swSL, iTime(_Symbol, EntryTF(), 2), false);
    }
+
+   bool   mnBull  = (iClose(_Symbol, PERIOD_MN1, 1) > iClose(_Symbol, PERIOD_MN1, 2));
+   bool   w1Bull  = (iClose(_Symbol, PERIOD_W1, 1) > iClose(_Symbol, PERIOD_W1, 2));
+   bool   d1Bull  = (iClose(_Symbol, PERIOD_D1, 1) > iClose(_Symbol, PERIOD_D1, 2));
+   bool   mnConf  = (w1Bull == mnBull) || (d1Bull == mnBull);
+   double htfBias = mnConf ? (mnBull ? 1.0 : -1.0) : 0.0;
+   double h4Bias  = (w1Bull == d1Bull) ? (w1Bull ? 1.0 : -1.0) : 0.0;
 
    // --- Strategy A: SMC (LiquiditySweep + FVG + MSS) ---
 
@@ -201,37 +207,47 @@ void BT_RunAnalysis()
       if(g_btSweep.SellSideSweep(sweptLevel))
       {
          double sweepLow = g_btSweep.LastSweepWick();
-         g_btMSS.ArmBullishMSS(sweepLow, curBar, lsh);
+         double _atrArm[1]; double armAtr = 0;
+         if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_atrArm)==1) armAtr = _atrArm[0];
+         if(armAtr == 0 || (sweptLevel - sweepLow) >= armAtr * 0.3)
+            g_btMSS.ArmBullishMSS(sweepLow, curBar, lsh);
       }
 
-      if(g_btMSS.IsBullMSSConfirmed() && htfBias > 0 && h4Bias > 0 &&
+      if(g_btMSS.IsBullMSSConfirmed() && htfBias > 0 &&
          !HasOpenPosition(g_pos, _Symbol, InpMagicNumber) &&
          !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
       {
-         datetime sweepTime = g_btMSS.GetBullSweepTime();
-         if(g_btFVG.HasActiveFVG(FVG_BULL, sweepTime))
+         datetime fvgWindow = iTime(_Symbol, EntryTF(), 48);
+         if(g_btFVG.HasActiveFVG(FVG_BULL, fvgWindow))
          {
-            double entry = g_btFVG.NearestEntry(FVG_BULL, sweepTime);
+            double entry = g_btFVG.NearestEntry(FVG_BULL, fvgWindow);
             if(entry > 0)
             {
-               double sl  = g_btMSS.GetSweepLow() - 2 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+               double sweepLow2 = g_btMSS.GetSweepLow();
+               double atr = 0; { double _b[1]; if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_b)==1) atr=_b[0]; }
+               double buf = (atr > 0) ? atr * InpATRMultiplier : 5 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+               double sl  = sweepLow2 - buf;
                double rr  = MathAbs(entry - sl);
                double tp1 = entry + rr * InpTPMultiplier;
                double tp2 = entry + 2 * rr;
                double tp3 = entry + 3 * rr;
 
-               g_btSigCounter++;
-               GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
-               GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
-               GlobalVariableSet(g_prefix + "Signal_Type",  1.0);
-               GlobalVariableSet(g_prefix + "Entry",        entry);
-               GlobalVariableSet(g_prefix + "SL",           sl);
-               GlobalVariableSet(g_prefix + "TP1",          tp1);
-               GlobalVariableSet(g_prefix + "TP2",          tp2);
-               GlobalVariableSet(g_prefix + "TP3",          tp3);
-               GlobalVariableSet(g_prefix + "Strength",     (double)InpMinStrength);
-               GlobalVariableSet(g_prefix + "Strategy",     1.0);
+               int sigStrength = 2 + (h4Bias > 0 ? 1 : 0); // 2=W1 bias, 3=W1+D1 align
                g_btMSS.ResetBullish();
+               if(sigStrength >= InpMinStrength)
+               {
+                  g_btSigCounter++;
+                  GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
+                  GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
+                  GlobalVariableSet(g_prefix + "Signal_Type",  1.0);
+                  GlobalVariableSet(g_prefix + "Entry",        entry);
+                  GlobalVariableSet(g_prefix + "SL",           sl);
+                  GlobalVariableSet(g_prefix + "TP1",          tp1);
+                  GlobalVariableSet(g_prefix + "TP2",          tp2);
+                  GlobalVariableSet(g_prefix + "TP3",          tp3);
+                  GlobalVariableSet(g_prefix + "Strength",     (double)sigStrength);
+                  GlobalVariableSet(g_prefix + "Strategy",     1.0);
+               }
             }
          }
       }
@@ -243,37 +259,47 @@ void BT_RunAnalysis()
       if(g_btSweep.BuySideSweep(sweptLevel))
       {
          double sweepHigh = g_btSweep.LastSweepWick();
-         g_btMSS.ArmBearishMSS(sweepHigh, curBar, lsl);
+         double _atrArm2[1]; double armAtr2 = 0;
+         if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_atrArm2)==1) armAtr2 = _atrArm2[0];
+         if(armAtr2 == 0 || (sweepHigh - sweptLevel) >= armAtr2 * 0.3)
+            g_btMSS.ArmBearishMSS(sweepHigh, curBar, lsl);
       }
 
-      if(g_btMSS.IsBearMSSConfirmed() && htfBias < 0 && h4Bias < 0 &&
+      if(g_btMSS.IsBearMSSConfirmed() && htfBias < 0 &&
          !HasOpenPosition(g_pos, _Symbol, InpMagicNumber) &&
          !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
       {
-         datetime sweepTime = g_btMSS.GetBearSweepTime();
-         if(g_btFVG.HasActiveFVG(FVG_BEAR, sweepTime))
+         datetime fvgWindow = iTime(_Symbol, EntryTF(), 48);
+         if(g_btFVG.HasActiveFVG(FVG_BEAR, fvgWindow))
          {
-            double entry = g_btFVG.NearestEntry(FVG_BEAR, sweepTime);
+            double entry = g_btFVG.NearestEntry(FVG_BEAR, fvgWindow);
             if(entry > 0)
             {
-               double sl  = g_btMSS.GetSweepHigh() + 2 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+               double sweepHigh2 = g_btMSS.GetSweepHigh();
+               double atr = 0; { double _b[1]; if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_b)==1) atr=_b[0]; }
+               double buf = (atr > 0) ? atr * InpATRMultiplier : 5 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+               double sl  = sweepHigh2 + buf;
                double rr  = MathAbs(sl - entry);
                double tp1 = entry - rr * InpTPMultiplier;
                double tp2 = entry - 2 * rr;
                double tp3 = entry - 3 * rr;
 
-               g_btSigCounter++;
-               GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
-               GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
-               GlobalVariableSet(g_prefix + "Signal_Type", -1.0);
-               GlobalVariableSet(g_prefix + "Entry",        entry);
-               GlobalVariableSet(g_prefix + "SL",           sl);
-               GlobalVariableSet(g_prefix + "TP1",          tp1);
-               GlobalVariableSet(g_prefix + "TP2",          tp2);
-               GlobalVariableSet(g_prefix + "TP3",          tp3);
-               GlobalVariableSet(g_prefix + "Strength",     (double)InpMinStrength);
-               GlobalVariableSet(g_prefix + "Strategy",     1.0);
+               int sigStrength = 2 + (h4Bias < 0 ? 1 : 0); // 2=W1 bias, 3=W1+D1 align
                g_btMSS.ResetBearish();
+               if(sigStrength >= InpMinStrength)
+               {
+                  g_btSigCounter++;
+                  GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
+                  GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
+                  GlobalVariableSet(g_prefix + "Signal_Type", -1.0);
+                  GlobalVariableSet(g_prefix + "Entry",        entry);
+                  GlobalVariableSet(g_prefix + "SL",           sl);
+                  GlobalVariableSet(g_prefix + "TP1",          tp1);
+                  GlobalVariableSet(g_prefix + "TP2",          tp2);
+                  GlobalVariableSet(g_prefix + "TP3",          tp3);
+                  GlobalVariableSet(g_prefix + "Strength",     (double)sigStrength);
+                  GlobalVariableSet(g_prefix + "Strategy",     1.0);
+               }
             }
          }
       }
@@ -283,7 +309,7 @@ void BT_RunAnalysis()
    {
       double bbEntry = 0, bbSL = 0;
 
-      if(g_btBB.BullishBreakerTriggered(bbEntry, bbSL) && htfBias > 0 && h4Bias > 0 &&
+      if(g_btBB.BullishBreakerTriggered(bbEntry, bbSL) && htfBias > 0 &&
          !HasOpenPosition(g_pos, _Symbol, InpMagicNumber) &&
          !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
       {
@@ -292,20 +318,24 @@ void BT_RunAnalysis()
          double tp2 = bbEntry + 2 * rr;
          double tp3 = bbEntry + 3 * rr;
 
-         g_btSigCounter++;
-         GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
-         GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
-         GlobalVariableSet(g_prefix + "Signal_Type",  1.0);
-         GlobalVariableSet(g_prefix + "Entry",        bbEntry);
-         GlobalVariableSet(g_prefix + "SL",           bbSL);
-         GlobalVariableSet(g_prefix + "TP1",          tp1);
-         GlobalVariableSet(g_prefix + "TP2",          tp2);
-         GlobalVariableSet(g_prefix + "TP3",          tp3);
-         GlobalVariableSet(g_prefix + "Strength",     (double)InpMinStrength);
-         GlobalVariableSet(g_prefix + "Strategy",     2.0);
+         int sigStrength = 2 + (h4Bias > 0 ? 1 : 0);
+         if(sigStrength >= InpMinStrength)
+         {
+            g_btSigCounter++;
+            GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
+            GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
+            GlobalVariableSet(g_prefix + "Signal_Type",  1.0);
+            GlobalVariableSet(g_prefix + "Entry",        bbEntry);
+            GlobalVariableSet(g_prefix + "SL",           bbSL);
+            GlobalVariableSet(g_prefix + "TP1",          tp1);
+            GlobalVariableSet(g_prefix + "TP2",          tp2);
+            GlobalVariableSet(g_prefix + "TP3",          tp3);
+            GlobalVariableSet(g_prefix + "Strength",     (double)sigStrength);
+            GlobalVariableSet(g_prefix + "Strategy",     2.0);
+         }
       }
 
-      if(g_btBB.BearishBreakerTriggered(bbEntry, bbSL) && htfBias < 0 && h4Bias < 0 &&
+      if(g_btBB.BearishBreakerTriggered(bbEntry, bbSL) && htfBias < 0 &&
          !HasOpenPosition(g_pos, _Symbol, InpMagicNumber) &&
          !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
       {
@@ -314,17 +344,21 @@ void BT_RunAnalysis()
          double tp2 = bbEntry - 2 * rr;
          double tp3 = bbEntry - 3 * rr;
 
-         g_btSigCounter++;
-         GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
-         GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
-         GlobalVariableSet(g_prefix + "Signal_Type", -1.0);
-         GlobalVariableSet(g_prefix + "Entry",        bbEntry);
-         GlobalVariableSet(g_prefix + "SL",           bbSL);
-         GlobalVariableSet(g_prefix + "TP1",          tp1);
-         GlobalVariableSet(g_prefix + "TP2",          tp2);
-         GlobalVariableSet(g_prefix + "TP3",          tp3);
-         GlobalVariableSet(g_prefix + "Strength",     (double)InpMinStrength);
-         GlobalVariableSet(g_prefix + "Strategy",     2.0);
+         int sigStrength = 2 + (h4Bias < 0 ? 1 : 0);
+         if(sigStrength >= InpMinStrength)
+         {
+            g_btSigCounter++;
+            GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
+            GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
+            GlobalVariableSet(g_prefix + "Signal_Type", -1.0);
+            GlobalVariableSet(g_prefix + "Entry",        bbEntry);
+            GlobalVariableSet(g_prefix + "SL",           bbSL);
+            GlobalVariableSet(g_prefix + "TP1",          tp1);
+            GlobalVariableSet(g_prefix + "TP2",          tp2);
+            GlobalVariableSet(g_prefix + "TP3",          tp3);
+            GlobalVariableSet(g_prefix + "Strength",     (double)sigStrength);
+            GlobalVariableSet(g_prefix + "Strategy",     2.0);
+         }
       }
    }
 }
@@ -346,7 +380,7 @@ void TryPlaceOrder()
    int spread = (int)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD);
    if(spread > InpMaxSpreadPoints) return;
 
-   if(!InpSyntheticMode && !InSession()) return;
+   if(!InpSyntheticMode && InpTradingMode != "SWING" && !InSession()) return;
 
    if(HasOpenPosition(g_pos, _Symbol, InpMagicNumber) || HasPendingOrder(g_order, _Symbol, InpMagicNumber)) return;
 
@@ -477,6 +511,7 @@ void ManageOpenPositions()
       double closeVol = MathMax(MathFloor(initVol * 0.33 / lotStep) * lotStep, minLot);
       if(closeVol < openVol)
          g_trade.PositionClosePartial(curTicket, closeVol);
+      g_trade.PositionModify(curTicket, tp1, tp3); // trail SL to TP1, locking profit
    }
 }
 

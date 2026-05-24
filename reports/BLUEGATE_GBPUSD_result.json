@@ -1,12 +1,12 @@
 {
   "symbol": "GBPUSD",
   "period": "PERIOD_H1",
-  "profit": 73.94,
-  "trades": 5,
-  "wins": 4,
-  "losses": 1,
-  "win_rate": 80.00,
-  "profit_factor": 1.9874,
-  "max_dd_pct": 0.75,
-  "sharpe": 0.4846
+  "profit": 440.37,
+  "trades": 6,
+  "wins": 6,
+  "losses": 0,
+  "win_rate": 100.00,
+  "profit_factor": 0.0000,
+  "max_dd_pct": 0.00,
+  "sharpe": 1.3876
 }
