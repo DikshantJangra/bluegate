@@ -1,12 +1,12 @@
 {
   "symbol": "USDCAD",
   "period": "PERIOD_H1",
-  "profit": 93.89,
+  "profit": 97.76,
   "trades": 4,
   "wins": 4,
   "losses": 0,
   "win_rate": 100.00,
   "profit_factor": 999.0000,
   "max_dd_pct": 0.00,
-  "sharpe": 0.1743
+  "sharpe": 0.1823
 }

@@ -1,0 +1,12 @@
+{
+  "symbol": "USDCHF",
+  "period": "PERIOD_H1",
+  "profit": 3.59,
+  "trades": 14,
+  "wins": 8,
+  "losses": 6,
+  "win_rate": 57.14,
+  "profit_factor": 1.0149,
+  "max_dd_pct": 1.78,
+  "sharpe": 0.0308
+}

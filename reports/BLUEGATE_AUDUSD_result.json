@@ -1,12 +1,12 @@
 {
   "symbol": "AUDUSD",
   "period": "PERIOD_H1",
-  "profit": 102.44,
-  "trades": 4,
-  "wins": 4,
+  "profit": 188.09,
+  "trades": 6,
+  "wins": 6,
   "losses": 0,
   "win_rate": 100.00,
   "profit_factor": 999.0000,
   "max_dd_pct": 0.00,
-  "sharpe": 0.3672
+  "sharpe": 0.7345
 }

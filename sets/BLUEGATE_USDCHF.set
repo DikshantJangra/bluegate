@@ -1,6 +1,6 @@
 InpRiskPercent=0.5
-InpTPMultiplier=2.0
-InpATRMultiplier=1.2
+InpTPMultiplier=3.0
+InpATRMultiplier=1.8
 InpTradingMode=SWING
 InpStrategyFilter=ALL
 InpMinStrength=3
@@ -13,4 +13,4 @@ InpLondonEndHour=10
 InpNYStartHour=13
 InpNYEndHour=16
 InpMagicNumber=202507
-InpBEBufferPips=5
+InpBEBufferPips=10
