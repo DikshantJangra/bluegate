@@ -42,31 +42,32 @@ public:
 
    void Update()
    {
-      // Check bar[2] as pivot (confirmed 3-bar pattern: bar[3] < bar[2] > bar[1] for high)
-      double h0 = iHigh(m_symbol, m_tf, 1);
-      double h1 = iHigh(m_symbol, m_tf, 2);
-      double h2 = iHigh(m_symbol, m_tf, 3);
-      double l0 = iLow(m_symbol,  m_tf, 1);
-      double l1 = iLow(m_symbol,  m_tf, 2);
-      double l2 = iLow(m_symbol,  m_tf, 3);
+      // 3-bar pivot: bar[2] must be highest/lowest of bar[1], bar[2], bar[3]
+      // Reliable on H1 — quality gate is applied downstream via MSS/FVG filters
+      double h1 = iHigh(m_symbol, m_tf, 1);
+      double h2 = iHigh(m_symbol, m_tf, 2);
+      double h3 = iHigh(m_symbol, m_tf, 3);
 
-      // Swing High: bar[2] highest of 3
-      if(h1 > h0 && h1 > h2)
+      double l1 = iLow(m_symbol, m_tf, 1);
+      double l2 = iLow(m_symbol, m_tf, 2);
+      double l3 = iLow(m_symbol, m_tf, 3);
+
+      // Swing High: bar[2] is highest of bars 1-3
+      if(h2 > h1 && h2 > h3)
       {
          SwingPoint sp;
-         sp.price  = h1;
+         sp.price  = h2;
          sp.time   = iTime(m_symbol, m_tf, 2);
          sp.isHigh = true;
-         // avoid duplicate
          if(m_count == 0 || m_swings[m_head].price != sp.price)
             ShiftAndInsert(sp);
       }
 
-      // Swing Low: bar[2] lowest of 3
-      if(l1 < l0 && l1 < l2)
+      // Swing Low: bar[2] is lowest of bars 1-3
+      if(l2 < l1 && l2 < l3)
       {
          SwingPoint sp;
-         sp.price  = l1;
+         sp.price  = l2;
          sp.time   = iTime(m_symbol, m_tf, 2);
          sp.isHigh = false;
          if(m_count == 0 || m_swings[m_head].price != sp.price)

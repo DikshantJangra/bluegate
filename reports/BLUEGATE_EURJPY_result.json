@@ -1,12 +1,12 @@
 {
   "symbol": "EURJPY",
   "period": "PERIOD_H1",
-  "profit": 48.25,
-  "trades": 6,
-  "wins": 3,
-  "losses": 3,
-  "win_rate": 50.00,
-  "profit_factor": 1.2066,
-  "max_dd_pct": 1.38,
-  "sharpe": 0.0321
+  "profit": 467.66,
+  "trades": 16,
+  "wins": 12,
+  "losses": 4,
+  "win_rate": 75.00,
+  "profit_factor": 5.5158,
+  "max_dd_pct": 0.99,
+  "sharpe": 3.0865
 }

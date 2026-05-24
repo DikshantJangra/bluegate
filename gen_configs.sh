@@ -8,8 +8,8 @@ CONFIGS_DIR="$PROJECT_DIR/configs"
 mkdir -p "$CONFIGS_DIR"
 
 # Backtest date range — adjust as needed
-FROM_DATE="2024.01.01"
-TO_DATE="2025.12.31"
+FROM_DATE="2023.01.01"
+TO_DATE="2026.01.01"
 DEPOSIT=10000
 LEVERAGE=100
 PERIOD=H1
@@ -38,7 +38,7 @@ for setfile in "$SETS_DIR"/BLUEGATE_*.set; do
   symbol=$(symbol_for "$stem")
   outfile="$CONFIGS_DIR/${stem}.ini"
 
-  win_report="C:\\Program Files\\MetaTrader 5\\reports\\${stem}_backtest"
+  win_report="reports\\${stem}_backtest"
 
   # Build Inputs= line from .set file (|| separated key=value pairs, MT5 tester format)
   inputs_line=$(grep -v '^\s*$' "$setfile" | awk '{a[NR]=$0} END {for(i=1;i<=NR;i++) printf "%s%s",(i>1?"||":""),a[i]}')

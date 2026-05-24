@@ -35,11 +35,11 @@ protected:
       return "BG_BB_" + IntegerToString(id) + (isSL ? "_SL" : "_E");
    }
 
-   void DrawZone(int idx)
+   void DrawZone(int idx, bool visible = true)
    {
       if(!m_drawObjects) return;
       string name = ObjName(idx, false);
-      color  clr  = (m_breakers[idx].type == BB_BULL) ? clrGold : clrMediumOrchid;
+      color  clr  = (m_breakers[idx].type == BB_BULL) ? clrDarkGoldenrod : C'180,160,200';
       datetime t2 = m_breakers[idx].time + PeriodSeconds(m_tf) * 30;
       double top  = MathMax(m_breakers[idx].open, m_breakers[idx].close);
       double bot  = MathMin(m_breakers[idx].open, m_breakers[idx].close);
@@ -49,6 +49,7 @@ protected:
       ObjectSetInteger(0, name, OBJPROP_FILL,  true);
       ObjectSetInteger(0, name, OBJPROP_BACK,  true);
       ObjectSetInteger(0, name, OBJPROP_WIDTH, 1);
+      ObjectSetInteger(0, name, OBJPROP_TIMEFRAMES, visible ? OBJ_ALL_PERIODS : OBJ_NO_PERIODS);
    }
 
 public:
@@ -60,6 +61,17 @@ public:
       m_tf          = tf;
       m_drawObjects = draw;
       m_count       = 0;
+   }
+
+   int GetCount() const { return m_count; }
+   bool GetBreaker(int idx, BreakerZone &breaker) const
+   {
+      if(idx >= 0 && idx < m_count)
+      {
+         breaker = m_breakers[idx];
+         return true;
+      }
+      return false;
    }
 
    // Register a bearish OB candle (potential future bullish breaker)
@@ -93,7 +105,7 @@ public:
       m_breakers[m_count++] = bz;
    }
 
-   void Update()
+   void Update(bool visible = true)
    {
       double high  = iHigh(m_symbol,  m_tf, 1);
       double low   = iLow(m_symbol,   m_tf, 1);
@@ -114,7 +126,7 @@ public:
                if(low < bot && close >= bot && close <= top)
                {
                   m_breakers[i].triggered = true;
-                  DrawZone(i);
+                  DrawZone(i, visible);
                }
             }
          }
@@ -126,7 +138,7 @@ public:
                if(high > top && close <= top && close >= bot)
                {
                   m_breakers[i].triggered = true;
-                  DrawZone(i);
+                  DrawZone(i, visible);
                }
             }
          }

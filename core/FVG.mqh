@@ -34,21 +34,22 @@ private:
       return "BG_FVG_" + IntegerToString(id);
    }
 
-   void DrawRect(int idx)
+   void DrawRect(int idx, bool visible = true)
    {
       if(!m_drawObjects) return;
       string name = ObjName(idx);
-      color  clr  = (m_fvgs[idx].type == FVG_BULL) ? clrDodgerBlue : clrOrangeRed;
+      color  clr  = (m_fvgs[idx].type == FVG_BULL) ? clrLightSteelBlue : clrMistyRose;
       datetime t2 = m_fvgs[idx].time + PeriodSeconds(m_tf) * 20;
       ObjectCreate(0, name, OBJ_RECTANGLE, 0,
                    m_fvgs[idx].time, m_fvgs[idx].top,
                    t2,               m_fvgs[idx].bottom);
       ObjectSetInteger(0, name, OBJPROP_COLOR,   clr);
-      ObjectSetInteger(0, name, OBJPROP_STYLE,   STYLE_DOT);
+      ObjectSetInteger(0, name, OBJPROP_STYLE,   STYLE_SOLID);
       ObjectSetInteger(0, name, OBJPROP_WIDTH,   1);
       ObjectSetInteger(0, name, OBJPROP_FILL,    true);
       ObjectSetInteger(0, name, OBJPROP_BACK,    true);
       ObjectSetDouble(0,  name, OBJPROP_PRICE,   m_fvgs[idx].top);
+      ObjectSetInteger(0, name, OBJPROP_TIMEFRAMES, visible ? OBJ_ALL_PERIODS : OBJ_NO_PERIODS);
    }
 
    void ExtendOrDeleteRect(int idx)
@@ -79,12 +80,23 @@ public:
    ENUM_TIMEFRAMES Timeframe() { return m_tf; }
    bool IsDrawObjects() { return m_drawObjects; }
 
-   void AddFVG(FVGZone &fvg)
+   int GetCount() const { return m_count; }
+   bool GetFVG(int idx, FVGZone &fvg) const
+   {
+      if(idx >= 0 && idx < m_count)
+      {
+         fvg = m_fvgs[idx];
+         return true;
+      }
+      return false;
+   }
+
+   void AddFVG(FVGZone &fvg, bool visible = true)
    {
       if(m_count < MAX_FVGS)
       {
          m_fvgs[m_count] = fvg;
-         DrawRect(m_count);
+         DrawRect(m_count, visible);
          m_count++;
       }
       else
@@ -92,11 +104,11 @@ public:
          for(int i = 0; i < MAX_FVGS - 1; i++)
             m_fvgs[i] = m_fvgs[i+1];
          m_fvgs[MAX_FVGS-1] = fvg;
-         DrawRect(MAX_FVGS-1);
+         DrawRect(MAX_FVGS-1, visible);
       }
    }
 
-   void Update()
+   void Update(bool visible = true, double atr = 0)
    {
       // Use bar[2] as displacement (all three bars confirmed: 3, 2, 1)
       // Bullish FVG: gap between bar[3].high and bar[1].low, bar[2] strong bull
@@ -107,8 +119,8 @@ public:
       double c2_body  = MathAbs(c2_close - c2_open);
       double c2_range = iHigh(m_symbol,  m_tf, 2) - iLow(m_symbol, m_tf, 2);
 
-      bool strongBull = (c2_close > c2_open && c2_body > c2_range * 0.6);
-      bool strongBear = (c2_close < c2_open && c2_body > c2_range * 0.6);
+      bool strongBull = (c2_close > c2_open && c2_body > c2_range * 0.70 && (atr == 0 || c2_body >= atr * 0.6));
+      bool strongBear = (c2_close < c2_open && c2_body > c2_range * 0.70 && (atr == 0 || c2_body >= atr * 0.6));
 
       double h3 = iHigh(m_symbol, m_tf, 3);
       double l1 = iLow(m_symbol,  m_tf, 1);
@@ -125,7 +137,7 @@ public:
          fvg.type     = FVG_BULL;
          fvg.filled   = false;
          fvg.rectName = m_objCounter++;
-         AddFVG(fvg);
+         AddFVG(fvg, visible);
       }
 
       if(strongBear && h1 < l3)
@@ -138,7 +150,7 @@ public:
          fvg.type     = FVG_BEAR;
          fvg.filled   = false;
          fvg.rectName = m_objCounter++;
-         AddFVG(fvg);
+         AddFVG(fvg, visible);
       }
 
       // Mark filled if price has traded through midpoint

@@ -1,9 +1,10 @@
-InpRiskPercent=0.75
-InpTPMultiplier=1.5
-InpATRMultiplier=1.5
+InpRiskPercent=0.5
+InpTPMultiplier=2.5
+InpATRMultiplier=2.0
 InpTradingMode=SWING
-InpMinStrength=2
-InpMaxSpreadPoints=50
+InpStrategyFilter=SMC
+InpMinStrength=3
+InpMaxSpreadPoints=40
 InpSwingExpiryHours=24
 InpIntradayExpiryHours=2
 InpSyntheticMode=false

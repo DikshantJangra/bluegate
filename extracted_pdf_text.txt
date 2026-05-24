@@ -1,0 +1,536 @@
+BLUE GATE AI 
+INDICATOR  &  EXPERT ADVISOR 
+Complete Technical Specification  —  Developer Edition 
+ 
+Forex  |  Indices  |  Commodities  |  Crypto  |  Synthetic Indices 
+MetaTrader 5  |  Multi-Timeframe  |  Limit-Order Execution 
+ 
+A PROPERTY OF HILLS INTENATIONAL AI 2026 BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+1. Overview 
+BLUE GATE AI is an institutional-grade trading system for MetaTrader 5 (MT5). It is purpose-
+built for Forex, Indices, Commodities, Cryptocurrency, and Synthetic Indices. The system is 
+grounded in Smart Money Concepts (SMC) and algorithmic price delivery, delivering structured 
+limit-order trade execution with disciplined risk management. 
+ 
+TWO DELIVERABLES — SEPARATE FILES 
+ 
+DELIVERABLE 1 — BLUE GATE AI Indicator (.ex5) 
+Standalone chart indicator. Paints SMC & Breaker Block signals, trend zones, and fires 
+alerts. Does NOT open trades. 
+ 
+DELIVERABLE 2 — BLUE GATE AI Expert Advisor (.ex5) 
+Automated EA that reads the Indicator's signal output and executes limit orders. Each 
+supported pair ships with its own individually optimised SET file (target: ≥90% win rate). 
+ 
+2. Core Strategy Engine 
+BLUE GATE AI implements exactly two strategy modules. All signal logic derives exclusively 
+from these two models: 
+ 
+2.1  Strategy A — SMC Core Model  (Sweep + FVG) 
+Primary model. A signal fires ONLY when all three confluence conditions are 
+simultaneously present: Liquidity Sweep  +  Displacement FVG  +  Market Structure 
+Shift (MSS). 
+ 
+Bullish Setup — Buy Limit 
+• HTF Bias: Confirmed bullish Break of Structure (BOS) on Monthly / Weekly / Daily / 
+4H. 
+◦ Indicator paints a GREEN background zone. 
+• Liquidity ID: Price approaches Sell-Side Liquidity (equal lows / swing low pool). 
+• The Sweep: Price wicks below the liquidity level (stop hunt) but FAILS to close below 
+structure. 
+• Displacement + FVG: A sharp, high-momentum bullish candle reverses upward, creating 
+a Bullish FVG (gap between candle-1 high and candle-3 low). 
+• MSS Confirmation: Price breaks the most recent swing high. 
+• Entry (Limit): 50% equilibrium of the Bullish FVG or proximal edge of the Bullish OB. BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+• Stop Loss: Below the wick low of the sweep. 
+• Take Profits: TP1 = 1:1  |  TP2 = 1:2  |  TP3 = 1:3 (HTF Draw on Liquidity). 
+ 
+Bearish Setup — Sell Limit 
+• HTF Bias: Confirmed bearish BOS on Monthly / Weekly / Daily / 4H. 
+◦ Indicator paints a RED background zone. 
+• Liquidity ID: Price approaches Buy-Side Liquidity (equal highs / swing high pool). 
+• The Sweep: Price wicks above the liquidity level (fakeout) but FAILS to close above 
+structure. 
+• Displacement + FVG: A sharp, high-momentum bearish candle reverses downward, 
+creating a Bearish FVG (gap between candle-1 low and candle-3 high). 
+• MSS Confirmation: Price breaks the most recent swing low. 
+• Entry (Limit): 50% equilibrium of the Bearish FVG. 
+• Stop Loss: Above the wick high of the sweep. 
+• Take Profits: TP1 = 1:1  |  TP2 = 1:2  |  TP3 = 1:3. 
+ 
+ 
+2.2  Strategy B — Breaker Block 
+Counter-trend / reversal model. Triggered when a broken Order Block flips polarity 
+and price retests it with confirmation. 
+ 
+• Definition: A former Order Block (OB) that price has broken through. The broken 
+OB now acts as new support (bullish flip) or new resistance (bearish flip). 
+• Confirmation Sequence: 
+◦ Price sweeps liquidity past the block level. 
+◦ Price CLOSES back inside the Breaker Block candle range (flip confirmed). 
+◦ A valid candlestick pattern forms at the block (see Section 5). 
+• Entry (Limit): Open/Close of the Breaker Block candle. 
+• Stop Loss: Beyond the far edge of the Breaker Block. 
+• Take Profits: TP1 = 1:1  |  TP2 = 1:2  |  TP3 = 1:3. 
+• Filter: HTF trend alignment required unless Breaker Block represents a full structural 
+reversal (flag signal as 'Reversal'). 
+ 
+3. Multi-Timeframe Analysis Framework 
+BLUE GATE AI performs a full top-down analysis starting from the Monthly timeframe. The 
+system operates in two distinct trading modes to serve both swing traders and intraday / 
+scalping traders: 
+ BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+ANALYSIS ANCHOR: Monthly Timeframe 
+The Monthly chart establishes the macro directional bias (bullish / bearish). ALL lower 
+timeframe entries must align with the Monthly structure unless a valid Breaker Block 
+reversal is detected. 
+ 
+3.1  Timeframe Hierarchy 
+Level Timeframe(s) Purpose 
+Macro Bias (L1) Monthly Establish primary directional bias. Identify major liquidity 
+pools and Draw on Liquidity (DOL). 
+HTF Confirmation (L2) Weekly / Daily Confirm BOS direction. Map HTF order blocks, Breaker 
+Blocks, and FVG zones. 
+Mid Bias (L3) 4-Hour Refine entry zones. Validate swing structure alignment 
+with HTF. 
+Swing Entry (L4) 1-Hour / 4-Hour Execution timeframe for LONG SWING trades. Limit 
+orders placed here. 
+Intraday Entry (L5) 15-Minute / 5-Minute Execution timeframe for INTRADAY & SCALPING 
+trades. Limit orders placed here. 
+ 
+3.2  Trading Mode A — Long Swing Trading 
+Entry Timeframes: 1-Hour (1H)  &  4-Hour (4H) 
+Bias Anchor: Monthly  →  Weekly  →  Daily  →  4H  →  1H execution 
+ 
+• Bias is established on the Monthly chart (bullish or bearish BOS). 
+• Weekly and Daily confirm the intermediate swing direction and liquidity pools. 
+• 4H is used to identify the precise OB / FVG / Breaker Block zone. 
+• Entry limit order is placed on the 1H or 4H chart at the high-value zone. 
+• Recommended Hold Time: Days to weeks. 
+• Recommended Pairs: All FOREX pairs, XAUUSD, US30, NAS100 (see Section 6). 
+• TP3 targets HTF Draw on Liquidity from the Monthly/Weekly level. 
+ 
+3.3  Trading Mode B — Intraday Trading & Scalping 
+Entry Timeframes: 15-Minute (15M)  &  5-Minute (5M) 
+Bias Anchor: Monthly  →  Daily  →  4H  →  1H  →  15M / 5M execution 
+ 
+• Monthly and Daily establish directional bias (DO NOT counter Monthly bias). 
+• 4H and 1H confirm intraday swing structure and session liquidity. 
+• 15M identifies the sweep, FVG, and MSS for intraday setups. BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+• 5M is used for ultra-precise scalp entries within the 15M zone. 
+• Recommended Hold Time: Minutes to hours (intraday close). 
+• Recommended Markets: All pairs, Synthetic Indices (Synthetics preferred for scalping — 
+24/7 market). 
+• Session Alignment: London Open (07:00–10:00 GMT) and New York Open (13:30–
+16:00 GMT) for Forex. Synthetic Indices run 24/7 — no session restriction. 
+ 
+4. BLUE GATE AI Indicator — Specification 
+The Indicator is a standalone .ex5 file attached to any MT5 chart. It does NOT open trades. Its 
+functions are signal detection, visual painting, and alerting. 
+ 
+4.1  User Input Interface 
+Input Parameter Description / Options 
+Symbol (Lock-On) User enters or selects trading symbol. Scanning locks exclusively to this 
+asset. 
+Strategy Filter Both  |  SMC Only  |  Breaker Block Only 
+Trading Mode Both  |  Swing Only (1H/4H)  |  Intraday Only (15M/5M) 
+Bias TF Monthly (fixed anchor) — Weekly / Daily confirmation 
+Swing Entry TF 1H  |  4H  (default: 1H) 
+Intraday Entry TF 15M  |  5M  (default: 15M) 
+Signal Strength Filter Show All  |  Moderate+  |  Strong+  |  High Probability 
+Alerts Enable / Disable push and pop-up alerts 
+Volume Filter Enable ATR expansion filter (suppresses low-vol signals) 
+ 
+4.2  Visual Painting System 
+Element Colour Meaning 
+Background Zone Green (semi-
+transparent) 
+Bullish Monthly/HTF bias confirmed — long setups 
+active 
+Background Zone Red (semi-transparent) Bearish Monthly/HTF bias confirmed — short setups 
+active 
+FVG Rectangle Blue outline Unfilled Fair Value Gap zone 
+Breaker Block Box Gold outline Identified and active Breaker Block boundary 
+Swing Entry Line Dashed White (thick) Pending 1H / 4H limit order level 
+Intraday Entry Line Dashed Cyan (thin) Pending 15M / 5M limit order level 
+SL Line Dashed Red Stop Loss level 
+TP1 / TP2 / TP3 Dashed Green 
+(graduated) 
+Take Profit levels BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+Element Colour Meaning 
+Mode Tag On-chart label [SWING] or [INTRADAY] mode tag on each signal 
+Signal Panel On-chart box Type | Entry | SL | Strength | Strategy | Mode 
+ 
+4.3  Signal Output Data Points 
+• Type: BUY LIMIT or SELL LIMIT 
+• Strategy Tag: SMC | BREAKER BLOCK 
+• Mode Tag: SWING (1H/4H) or INTRADAY (15M/5M) 
+• Entry Level, Stop Loss, TP1 / TP2 / TP3 
+• Signal Strength: Weak / Moderate / Strong / High Probability 
+• Volume Confirmation bar on displacement leg 
+ 
+4.4  Alert Format 
+Swing Alert (SMC): 
+"BLUE GATE AI [SWING]: BUY LIMIT on EURUSD | Entry: 1.08420 | SL: 1.08190 | TP1: 
+1.08650 | Strength: HIGH | Strategy: Sweep+FVG | TF: 1H" 
+ 
+Intraday Alert (Breaker Block): 
+"BLUE GATE AI [INTRADAY]: SELL LIMIT on XAUUSD | Entry: 2315.50 | SL: 2320.00 | 
+TP1: 2311.00 | Strength: STRONG | Strategy: Breaker Block | TF: 15M" 
+ 
+5. BLUE GATE AI Expert Advisor — Specification 
+The EA is a separate .ex5 file. It reads the Indicator's signal output via MT5 Global Variables 
+and manages all order execution. The EA performs NO independent analysis. 
+ 
+5.1  Indicator-to-EA Handshake (Global Variables) 
+Variable Type Description 
+BG_Signal_ID int Unique incrementing ID. EA acts only when ID changes. 
+BG_Signal_Type int 1 = Buy Limit  |  -1 = Sell Limit  |  0 = No Signal 
+BG_Strategy int 1 = SMC Sweep+FVG  |  2 = Breaker Block 
+BG_Mode int 1 = Swing (1H/4H)  |  2 = Intraday (15M/5M) 
+BG_Entry double Pending limit order price 
+BG_SL double Stop Loss price 
+BG_TP1 double Take Profit 1 BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+Variable Type Description 
+BG_TP2 double Take Profit 2 
+BG_TP3 double Take Profit 3 
+BG_Strength int 0=Weak | 1=Moderate | 2=Strong | 3=High Probability 
+ 
+5.2  Order Execution Rules 
+RULE: Limit Orders ONLY. No market entries under any conditions. 
+ 
+• Partial Close Logic: 33% closed at TP1 | 33% at TP2 | Trail remainder to TP3 (SL moved 
+to breakeven at TP1). 
+• Order Expiry: Limit orders auto-cancel if not triggered within the SET-file expiry window 
+(default 4H for Swing, 2H for Intraday). 
+• Lot Sizing: Risk-based — user defines % account risk; EA calculates lot size from SL 
+distance. 
+• One-Trade Rule: Maximum one active pending or open trade per symbol at any time. 
+ 
+5.3  Global EA Risk Inputs 
+EA Input Default / Description 
+Risk Per Trade (%) 1.0% of account balance (adjustable per SET file) 
+Trading Mode Both  |  Swing Only  |  Intraday Only 
+Min. Signal Strength Strong (configurable in SET file) 
+Max Spread Filter Pair-specific — defined in each SET file 
+Max Open Trades 1 per symbol 
+Swing Order Expiry 4 Hours 
+Intraday Order Expiry 2 Hours 
+TP1 Close % 33% 
+TP2 Close % 33% 
+Trail from TP2 Yes — trail to TP3 with SL at breakeven 
+Session Filter (Forex) London + New York (configurable per SET file) 
+Synthetic Mode Disables session filter for 24/7 synthetic indices 
+ 
+6. Candlestick Confirmation — Entry Filter 
+Candlestick pattern validation is applied at the limit order entry zone to filter low-quality retests. 
+Required for both SMC and Breaker Block entries. 
+ BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+6.1  Bullish Patterns (Buy Limit Zones) 
+Required at Bullish FVG, Discount Zone, or Bullish Breaker Block: 
+ 
+• Bullish Engulfing — Strong green candle fully consumes the prior red candle body. 
+• Pin Bar (Hammer) — Long lower wick (>2× body) rejecting the lower price zone. 
+• Morning Star — 3-candle reversal sequence signalling a base. 
+• Bullish OB Reclaim — Price closes firmly above the opening of the bullish displacement 
+candle. 
+ 
+6.2  Bearish Patterns (Sell Limit Zones) 
+Required at Bearish FVG, Premium Zone, or Bearish Breaker Block: 
+ 
+• Bearish Engulfing — Strong red candle fully consumes the prior green candle body. 
+• Pin Bar (Shooting Star) — Long upper wick (>2× body) rejecting the higher price zone. 
+• Evening Star — 3-candle reversal sequence signalling a top. 
+• Bearish OB Rejection — Price fails to close above the opening of the bearish 
+displacement candle. 
+ 
+7. Supported Trading Pairs & SET Files 
+The EA and Indicator support all pairs listed below. Each pair has a dedicated SET file tuned via 
+backtesting (minimum 3-year data, 99% tick quality, forward-tested minimum 3 months). 
+ 
+DEVELOPER REQUIREMENT: 
+Target for every SET file: ≥90% Win Rate  |  Profit Factor ≥2.5  |  Max Drawdown ≤15% 
+ 
+SECTION A — Forex, Indices, Commodities & Crypto 
+Supported Brokers for Section A: 
+1.  EXNESS 
+2.  HEADWAY 
+3.  ASSEX MARKET 
+ 
+ 
+ BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+A-1  |  EURUSD  —  SET File: BLUEGATE_EURUSD.set 
+• Type: Major Forex Pair 
+• Characteristics: Highest liquidity; tightest spreads; strong SMC structure during London 
+& New York sessions. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: London (07:00–10:00 GMT) & NY (13:30–16:00 GMT) 
+• ATR Period: 14  |  SL Multiplier: 1.2× 
+• Max Spread: 1.5 pips  |  Risk/Trade: 1.0%  |  Min. Strength: High Probability 
+• Target Win Rate: ≥92%  |  Target PF: ≥2.8 
+ 
+A-2  |  GBPUSD  —  SET File: BLUEGATE_GBPUSD.set 
+• Type: Major Forex Pair 
+• Characteristics: Higher volatility; wider sweeps; excellent Breaker Block setups at 
+London open. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: London (07:00–10:00 GMT) only 
+• ATR Period: 14  |  SL Multiplier: 1.4× 
+• Max Spread: 2.0 pips  |  Risk/Trade: 0.75%  |  Min. Strength: Strong 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+A-3  |  USDJPY  —  SET File: BLUEGATE_USDJPY.set 
+• Type: Major Forex Pair 
+• Characteristics: Trend-dominant with sharp displacement moves; SMC sweeps reliable 
+during Tokyo overlap. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: Tokyo-London Overlap (07:00–09:00 GMT) & NY (13:30–16:00 GMT) 
+• ATR Period: 14  |  SL Multiplier: 1.3× 
+• Max Spread: 1.8 pips  |  Risk/Trade: 1.0%  |  Min. Strength: Strong 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+A-4  |  AUDUSD  —  SET File: BLUEGATE_AUDUSD.set 
+• Type: Major Forex Pair 
+• Characteristics: Commodity-correlated; clean FVG structures; best during Sydney-
+London overlap. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: Sydney-London Overlap (06:00–09:00 GMT) 
+• ATR Period: 14  |  SL Multiplier: 1.3× 
+• Max Spread: 2.0 pips  |  Risk/Trade: 0.75%  |  Min. Strength: Strong 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+ 
+ BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+A-5  |  USDCAD  —  SET File: BLUEGATE_USDCAD.set 
+• Type: Major Forex Pair 
+• Characteristics: Oil-price correlated; strong institutional order flow during NY session. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: NY Open (13:30–16:00 GMT) 
+• ATR Period: 14  |  SL Multiplier: 1.3× 
+• Max Spread: 1.8 pips  |  Risk/Trade: 1.0%  |  Min. Strength: Strong 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+A-6  |  GBPJPY  —  SET File: BLUEGATE_GBPJPY.set 
+• Type: Cross Pair (high volatility) 
+• Characteristics: Very wide sweeps; high-reward Breaker Block setups; requires wider 
+SL. 
+• Swing Entry TF: 4H (preferred)  |  Intraday Entry TF: 15M 
+• Session Filter: London Open (07:00–10:00 GMT) 
+• ATR Period: 14  |  SL Multiplier: 1.8×  (wider for volatility) 
+• Max Spread: 3.0 pips  |  Risk/Trade: 0.5% (reduced — high volatility)  |  Min. Strength: 
+High Probability 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+A-7  |  NAS100  —  SET File: BLUEGATE_NAS100.set 
+• Type: US Equity Index 
+• Characteristics: High volatility; excellent FVG setups; strong algorithmic price delivery 
+during NY open. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: NY Open (13:30–16:00 GMT) 
+• ATR Period: 14  |  SL Multiplier: 1.6× 
+• Max Spread: 8 pts  |  Risk/Trade: 0.75%  |  Min. Strength: High Probability 
+• Target Win Rate: ≥91%  |  Target PF: ≥2.6 
+ 
+A-8  |  XAUUSD (Gold)  —  SET File: BLUEGATE_XAUUSD.set 
+• Type: Commodity (Precious Metal) 
+• Characteristics: Extremely responsive to SMC sweeps; institutional order blocks are 
+highly respected; very clean FVG formations. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: London (08:00–10:00 GMT) & NY (13:30–15:00 GMT) 
+• ATR Period: 14  |  SL Multiplier: 1.5× 
+• Max Spread: 30 cents  |  Risk/Trade: 0.75%  |  Min. Strength: Strong 
+• Target Win Rate: ≥91%  |  Target PF: ≥2.7 
+ 
+ 
+ BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+A-9  |  BTCUSD  —  SET File: BLUEGATE_BTCUSD.set 
+• Type: Cryptocurrency 
+• Characteristics: 24/7 market; highly volatile; SMC Sweep+FVG patterns are extremely 
+pronounced; Breaker Blocks on 4H are very reliable. 
+• Swing Entry TF: 4H (primary)  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: DISABLED (24/7 market — use volume-spike filter instead) 
+• ATR Period: 14  |  SL Multiplier: 2.0×  (crypto volatility) 
+• Max Spread: Variable  |  Risk/Trade: 0.5%  |  Min. Strength: High Probability 
+• Strategy Preference: SMC Sweep+FVG on 4H; Breaker Block on 1H for intraday. 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+A-10  |  US30 (Dow Jones)  —  SET File: BLUEGATE_US30.set 
+• Type: US Equity Index 
+• Characteristics: Trend-dominant; strong SMC sweeps during NY pre-market and open; 
+clean order blocks. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• Session Filter: Pre-NY (12:00–13:30 GMT) & NY Open (13:30–16:00 GMT) 
+• ATR Period: 14  |  SL Multiplier: 1.5× 
+• Max Spread: 5 pts  |  Risk/Trade: 1.0%  |  Min. Strength: Strong 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+Section A — SET File Summary Table 
+Pair Mode Swing TF Intraday TF ATR Mult. Risk % Win Rate PF 
+EURUSD Both 1H/4H 15M/5M 1.2× 1.0% ≥92% ≥2.8 
+GBPUSD Both 1H/4H 15M/5M 1.4× 0.75% ≥90% ≥2.5 
+USDJPY Both 1H/4H 15M/5M 1.3× 1.0% ≥90% ≥2.5 
+AUDUSD Both 1H/4H 15M/5M 1.3× 0.75% ≥90% ≥2.5 
+USDCAD Both 1H/4H 15M/5M 1.3× 1.0% ≥90% ≥2.5 
+GBPJPY Both 4H 15M 1.8× 0.5% ≥90% ≥2.5 
+NAS100 Both 1H/4H 15M/5M 1.6× 0.75% ≥91% ≥2.6 
+XAUUSD Both 1H/4H 15M/5M 1.5× 0.75% ≥91% ≥2.7 
+BTCUSD Both 4H 15M/5M 2.0× 0.5% ≥90% ≥2.5 
+US30 Both 1H/4H 15M/5M 1.5× 1.0% ≥90% ≥2.5 
+ 
+  BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+ 
+SECTION B — Synthetic Indices 
+Synthetic Indices trade 24 hours a day, 7 days a week and are not affected by real-world market 
+sessions. Session filters are DISABLED for all synthetic pairs. Synthetic Mode must be 
+ENABLED in the EA. 
+ 
+Supported Brokers for Section B: 
+1.  DERIV 
+2.  WELTRADE 
+3.  SPREDIX MARKETS 
+ 
+B-1  |  Step Index  —  SET File: BLUEGATE_STEPINDEX.set 
+• Characteristics: Moves in fixed step increments; extremely predictable SMC structure; 
+Breaker Block setups are very high quality. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• ATR Period: 14  |  SL Multiplier: 1.2× 
+• Risk/Trade: 0.5%  |  Min. Strength: High Probability 
+• Strategy Preference: Breaker Block (primary), SMC secondary. 
+• Target Win Rate: ≥92%  |  Target PF: ≥2.8 
+ 
+B-2  |  Volatility 10 Index  —  SET File: BLUEGATE_VOL10.set 
+• Characteristics: Low simulated volatility; very smooth price delivery; ideal for beginners 
+and conservative scalpers. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• ATR Period: 14  |  SL Multiplier: 1.2× 
+• Risk/Trade: 1.0%  |  Min. Strength: Strong 
+• Target Win Rate: ≥91%  |  Target PF: ≥2.6 
+ 
+B-3  |  Volatility 25 Index  —  SET File: BLUEGATE_VOL25.set 
+• Characteristics: Moderate volatility; clean swing structure; both SMC and Breaker Block 
+perform well. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M 
+• ATR Period: 14  |  SL Multiplier: 1.3× 
+• Risk/Trade: 0.75%  |  Min. Strength: Strong 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+B-4  |  Volatility 50 Index  —  SET File: BLUEGATE_VOL50.set 
+• Characteristics: Mid-range volatility; strong FVG formations; good algorithmic reversal 
+patterns. 
+• Swing Entry TF: 1H / 4H  |  Intraday Entry TF: 15M / 5M BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+• ATR Period: 14  |  SL Multiplier: 1.5× 
+• Risk/Trade: 0.75%  |  Min. Strength: Strong 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+B-5  |  Volatility 75 Index  —  SET File: BLUEGATE_VOL75.set 
+• Characteristics: High simulated volatility; very consistent Sweep+FVG patterns; one of 
+the most reliable synthetic instruments for SMC strategies. 
+• Swing Entry TF: 4H  |  Intraday Entry TF: 15M / 5M 
+• ATR Period: 14  |  SL Multiplier: 2.0×  (wider for volatility spikes) 
+• Risk/Trade: 0.5%  |  Min. Strength: High Probability 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+B-6  |  Volatility 100 Index  —  SET File: BLUEGATE_VOL100.set 
+• Characteristics: Extreme volatility; large candle bodies; only for experienced scalpers. 
+Strict confirmation required. 
+• Swing Entry TF: 4H  |  Intraday Entry TF: 15M 
+• ATR Period: 14  |  SL Multiplier: 2.2× 
+• Risk/Trade: 0.5%  |  Min. Strength: High Probability (no exceptions) 
+• Strategy: SMC Sweep+FVG only (Breaker Block less reliable at this volatility). 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+B-7  |  Volatility 90 Index  —  SET File: BLUEGATE_VOL90.set 
+• Characteristics: Near-extreme volatility; excellent SMC displacement moves; liquidity 
+sweeps are sharp and well-defined. 
+• Swing Entry TF: 4H  |  Intraday Entry TF: 15M / 5M 
+• ATR Period: 14  |  SL Multiplier: 2.0× 
+• Risk/Trade: 0.5%  |  Min. Strength: High Probability 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+B-8  |  Volatility 30 (1s) Index  —  SET File: BLUEGATE_VOL30_1S.set 
+• Characteristics: 1-second tick speed; ultra-fast price delivery; designed exclusively for 
+scalpers. DO NOT use for swing trading. 
+• Swing Entry TF: N/A  |  Intraday Entry TF: 5M (primary), 15M (bias confirmation only) 
+• ATR Period: 14  |  SL Multiplier: 1.4× 
+• Risk/Trade: 0.5%  |  Min. Strength: High Probability (no exceptions) 
+• Strategy: SMC Sweep+FVG on 5M ONLY. 
+• Note: Due to ultra-fast tick speed, the EA must use the lowest available order latency 
+settings. 
+• Target Win Rate: ≥90%  |  Target PF: ≥2.5 
+ 
+Section B — SET File Summary Table BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+Instrument Volatility Mode Swing 
+TF 
+Intraday 
+TF 
+ATR 
+Mult. Risk % Win Rate 
+Step Index Very Low Both 1H/4H 15M/5M 1.2× 0.5% ≥92% 
+Volatility 10 Low Both 1H/4H 15M/5M 1.2× 1.0% ≥91% 
+Volatility 25 Medium Both 1H/4H 15M/5M 1.3× 0.75% ≥90% 
+Volatility 50 Medium Both 1H/4H 15M/5M 1.5× 0.75% ≥90% 
+Volatility 75 High Both 4H 15M/5M 2.0× 0.5% ≥90% 
+Volatility 100 Extreme Both 4H 15M 2.2× 0.5% ≥90% 
+Volatility 90 High Both 4H 15M/5M 2.0× 0.5% ≥90% 
+Volatility 30 (1s) Medium Intraday N/A 5M 1.4× 0.5% ≥90% 
+ 
+8. Developer Deliverables Checklist 
+8.1  Files to Deliver 
+• BLUEGATE_Indicator.ex5 — Compiled indicator 
+• BLUEGATE_EA.ex5 — Compiled Expert Advisor 
+Section A SET Files: 
+• BLUEGATE_EURUSD.set  |  BLUEGATE_GBPUSD.set  |  BLUEGATE_USDJPY.set 
+• BLUEGATE_AUDUSD.set  |  BLUEGATE_USDCAD.set  |  BLUEGATE_GBPJPY.set 
+• BLUEGATE_NAS100.set  |  BLUEGATE_XAUUSD.set  |  BLUEGATE_BTCUSD.set  |  
+BLUEGATE_US30.set 
+Section B SET Files: 
+• BLUEGATE_STEPINDEX.set  |  BLUEGATE_VOL10.set  |  BLUEGATE_VOL25.set  |  
+BLUEGATE_VOL50.set 
+• BLUEGATE_VOL75.set  |  BLUEGATE_VOL100.set  |  BLUEGATE_VOL90.set  |  
+BLUEGATE_VOL30_1S.set 
+• Backtest Reports (.html) for each SET file — minimum 3-year data, 99% tick quality 
+ 
+8.2  Technical Requirements 
+• Platform: MetaTrader 5 (build 3000+) 
+• Account Type: ECN / Raw Spread for Forex & Index pairs. 
+• Synthetic Indices Brokers: Deriv, Weltrade, Spredix Markets. 
+• Hedging Mode: Account must support hedging. 
+• VPS: Recommended — latency under 50ms to broker server. 
+• Volatility 30 (1s): Lowest latency VPS mandatory (<20ms). 
+ 
+9. Summary BLUE GATE AI  |  Developer Specification v2.0 CONFIDENTIAL 
+MT5 Indicator & Expert Advisor  |  Forex, Indices, Commodities, Crypto & Synthetics Page  
+BLUE GATE AI — Complete System Overview 
+ 
+Strategies:    SMC Core (Sweep + FVG)  &  Breaker Block  (two models only) 
+Execution:     Limit Orders ONLY — no market entries ever 
+Components:    Indicator (.ex5)  +  Expert Advisor (.ex5) — fully separate files 
+ 
+Section A (Forex / Indices / Commodities / Crypto): 
+EURUSD | GBPUSD | USDJPY | AUDUSD | USDCAD | GBPJPY | NAS100 | XAUUSD | 
+BTCUSD | US30 
+Brokers: EXNESS | HEADWAY | ASSEX MARKET 
+ 
+Section B (Synthetic Indices): 
+Step Index | Vol 10 | Vol 25 | Vol 50 | Vol 75 | Vol 100 | Vol 90 | Vol 30 (1s) 
+Brokers: DERIV | WELTRADE | SPREDIX MARKETS 
+ 
+Analysis:      Monthly anchor → Weekly/Daily/4H confirmation → 1H/4H (Swing) or 15M/5M 
+(Intraday) 
+SET Files:     One per symbol — individually backtested and optimised 
+Target:        ≥90% Win Rate  |  Profit Factor ≥2.5  |  Max Drawdown ≤15% per SET file 
+ 
+— End of Specification Document — 

@@ -1,11 +1,11 @@
 InpRiskPercent=0.5
-InpTPMultiplier=1.5
-InpATRMultiplier=1.4
+InpTPMultiplier=2.5
+InpATRMultiplier=1.6
 InpTradingMode=INTRADAY
 InpMinStrength=3
 InpMaxSpreadPoints=999
 InpSwingExpiryHours=24
-InpIntradayExpiryHours=2
+InpIntradayExpiryHours=3
 InpSyntheticMode=true
 InpLondonStartHour=0
 InpLondonEndHour=0

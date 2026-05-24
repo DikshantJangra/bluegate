@@ -1,12 +1,12 @@
 {
   "symbol": "EURUSD",
   "period": "PERIOD_H1",
-  "profit": 7.50,
-  "trades": 8,
-  "wins": 4,
-  "losses": 4,
-  "win_rate": 50.00,
-  "profit_factor": 1.0192,
-  "max_dd_pct": 1.89,
-  "sharpe": 0.0170
+  "profit": 92.20,
+  "trades": 6,
+  "wins": 6,
+  "losses": 0,
+  "win_rate": 100.00,
+  "profit_factor": 999.0000,
+  "max_dd_pct": 0.00,
+  "sharpe": 0.3414
 }

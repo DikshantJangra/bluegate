@@ -22,6 +22,7 @@ input double InpRiskPercent      = 1.0;    // Risk % per trade
 input double InpTPMultiplier     = 1.0;    // TP as multiple of SL distance (e.g. 0.5 = half-R)
 input double InpATRMultiplier    = 1.0;    // ATR multiplier for SL buffer (pair-specific)
 input string InpTradingMode      = "SWING";// SWING | INTRADAY | SYNTHETIC
+input string InpStrategyFilter   = "ALL";  // ALL | SMC | BREAKER
 input int    InpMinStrength      = 2;      // Min signal strength (1-3)
 input int    InpMaxSpreadPoints  = 15;     // Max spread in points (15 = 1.5 pips)
 input int    InpSwingExpiryHours = 4;      // Limit order expiry (Swing)
@@ -33,6 +34,7 @@ input int    InpNYStartHour      = 13;     // NY session start (GMT)
 input int    InpNYEndHour        = 16;     // NY session end (GMT)
 input int    InpMagicNumber      = 202500; // EA magic number
 input string InpSignalPrefix     = "BG_";  // Signal GlobalVariable Prefix
+input int    InpBEBufferPips     = 5;      // Break-even buffer in pips after TP1/TP2 hit
 
 //--- Objects
 CTrade        g_trade;
@@ -62,6 +64,17 @@ datetime        g_lastBar = 0;
 ulong           g_btSigCounter = 0;
 datetime        g_lastBullOBTime = 0;
 datetime        g_lastBearOBTime = 0;
+
+struct PendingSetup {
+   bool   active;
+   bool   isBuy;
+   double entry;
+   double sl;
+   string strategy;
+   int    strength;
+};
+
+PendingSetup g_setup;
 
 //+------------------------------------------------------------------+
 ENUM_TIMEFRAMES EntryTF()
@@ -114,7 +127,7 @@ double OnTester()
    double trades          = TesterStatistics(STAT_TRADES);
    double wins            = TesterStatistics(STAT_PROFIT_TRADES);
    double losses          = TesterStatistics(STAT_LOSS_TRADES);
-   double pf              = TesterStatistics(STAT_PROFIT_FACTOR);
+   double pf              = (losses == 0 && profit > 0) ? 999.0 : TesterStatistics(STAT_PROFIT_FACTOR);
    double sharpe          = TesterStatistics(STAT_SHARPE_RATIO);
    double win_rate        = (trades > 0) ? (wins / trades * 100.0) : 0.0;
    double dd_pct          = g_maxBalanceDD;  // custom tracked — TesterStatistics DD is unreliable in Wine
@@ -156,7 +169,7 @@ void BT_RunAnalysis()
    if(curBar == g_lastBar) return;
    g_lastBar = curBar;
 
-   // Update all modules on confirmed bar[1]
+   // Update all modules on confirmed bar[1] (updates run 24/7; session filter is applied in TryPlaceOrder)
    g_btSwing.Update();
    g_btHTFSwing.Update();
    g_btH4Swing.Update();
@@ -192,32 +205,50 @@ void BT_RunAnalysis()
       if(swSL > 0) g_btSweep.RegisterLevel(swSL, iTime(_Symbol, EntryTF(), 2), false);
    }
 
-   bool   mnBull  = (iClose(_Symbol, PERIOD_MN1, 1) > iClose(_Symbol, PERIOD_MN1, 2));
-   bool   w1Bull  = (iClose(_Symbol, PERIOD_W1, 1) > iClose(_Symbol, PERIOD_W1, 2));
-   bool   d1Bull  = (iClose(_Symbol, PERIOD_D1, 1) > iClose(_Symbol, PERIOD_D1, 2));
-   bool   mnConf  = (w1Bull == mnBull) || (d1Bull == mnBull);
-   double htfBias = mnConf ? (mnBull ? 1.0 : -1.0) : 0.0;
-   double h4Bias  = (w1Bull == d1Bull) ? (w1Bull ? 1.0 : -1.0) : 0.0;
+   ENUM_TIMEFRAMES p1 = (InpTradingMode == "SWING") ? PERIOD_W1 : PERIOD_H4;
+   ENUM_TIMEFRAMES p2 = (InpTradingMode == "SWING") ? PERIOD_D1 : PERIOD_H1;
 
-   // --- Strategy A: SMC (LiquiditySweep + FVG + MSS) ---
+   // Sustained 3-bar HTF bias: compare close[1] vs close[3] to avoid single-bar flips
+   double mnC1 = iClose(_Symbol, PERIOD_MN1, 1);
+   double mnC3 = iClose(_Symbol, PERIOD_MN1, 3);
+   double w1C1 = iClose(_Symbol, p1, 1);
+   double w1C3 = iClose(_Symbol, p1, 3);
+   double d1C1 = iClose(_Symbol, p2, 1);
+   double d1C3 = iClose(_Symbol, p2, 3);
 
-   // Bullish: sell-side swept, MSS confirmed, active bull FVG
+   double htfBias = 0.0;
+   double h4Bias  = 0.0;
+
+   if(mnC1 > 0 && mnC3 > 0 && w1C1 > 0 && w1C3 > 0 && d1C1 > 0 && d1C3 > 0)
    {
+      bool mnBull = (mnC1 > mnC3);
+      bool w1Bull = (w1C1 > w1C3);
+      bool d1Bull = (d1C1 > d1C3);
+      bool mnConf = (w1Bull == mnBull) && (d1Bull == mnBull);
+      htfBias = mnConf ? (mnBull ? 1.0 : -1.0) : 0.0;
+      h4Bias  = (w1Bull == d1Bull) ? (w1Bull ? 1.0 : -1.0) : 0.0;
+   }
+
+   // --- Setup Detection (Place Limit Orders Immediately) ---
+   if(!HasOpenPosition(g_pos, _Symbol, InpMagicNumber) && !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
+   {
+      // SMC Bullish Setup
       double sweptLevel = 0;
-      if(g_btSweep.SellSideSweep(sweptLevel))
+      double _atrArm[1]; double armAtr = 0;
+      if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_atrArm)==1) armAtr = _atrArm[0];
+
+      if(g_btSweep.SellSideSweep(sweptLevel, armAtr))
       {
          double sweepLow = g_btSweep.LastSweepWick();
-         double _atrArm[1]; double armAtr = 0;
-         if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_atrArm)==1) armAtr = _atrArm[0];
-         if(armAtr == 0 || (sweptLevel - sweepLow) >= armAtr * 0.3)
-            g_btMSS.ArmBullishMSS(sweepLow, curBar, lsh);
+         g_btMSS.ArmBullishMSS(sweepLow, curBar, lsh, armAtr);
       }
 
-      if(g_btMSS.IsBullMSSConfirmed() && htfBias > 0 &&
-         !HasOpenPosition(g_pos, _Symbol, InpMagicNumber) &&
-         !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
+      if(g_btMSS.IsBullMSSConfirmed() && htfBias > 0)
       {
-         datetime fvgWindow = iTime(_Symbol, EntryTF(), 48);
+         // Re-fetch ATR for FVG gate
+         double atrFVG = 0; { double _fa[1]; if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_fa)==1) atrFVG=_fa[0]; }
+         g_btFVG.Update(false, atrFVG);  // ensure latest FVGs meet quality gate
+         datetime fvgWindow = g_btMSS.GetBullSweepTime();
          if(g_btFVG.HasActiveFVG(FVG_BULL, fvgWindow))
          {
             double entry = g_btFVG.NearestEntry(FVG_BULL, fvgWindow);
@@ -227,15 +258,20 @@ void BT_RunAnalysis()
                double atr = 0; { double _b[1]; if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_b)==1) atr=_b[0]; }
                double buf = (atr > 0) ? atr * InpATRMultiplier : 5 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
                double sl  = sweepLow2 - buf;
-               double rr  = MathAbs(entry - sl);
-               double tp1 = entry + rr * InpTPMultiplier;
-               double tp2 = entry + 2 * rr;
-               double tp3 = entry + 3 * rr;
+               int sigStrength = 2 + (h4Bias > 0 ? 1 : 0);
 
-               int sigStrength = 2 + (h4Bias > 0 ? 1 : 0); // 2=W1 bias, 3=W1+D1 align
-               g_btMSS.ResetBullish();
-               if(sigStrength >= InpMinStrength)
+               // Candlestick pattern boost on displacement leg
+               CANDLE_PATTERN cpat = g_btCandle.Detect(1);
+               bool strongPat = (cpat == CP_MORNING_STAR || cpat == CP_OB_RECLAIM_BULL || cpat == CP_BULL_ENGULF || cpat == CP_HAMMER);
+               int finalStrength = strongPat ? 3 : 2;
+
+               if(finalStrength >= InpMinStrength)
                {
+                  double rr  = MathAbs(entry - sl);
+                  double tp1 = entry + rr * 1.0;
+                  double tp2 = entry + 2.0 * rr;
+                  double tp3 = entry + InpTPMultiplier * rr;
+
                   g_btSigCounter++;
                   GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
                   GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
@@ -245,31 +281,30 @@ void BT_RunAnalysis()
                   GlobalVariableSet(g_prefix + "TP1",          tp1);
                   GlobalVariableSet(g_prefix + "TP2",          tp2);
                   GlobalVariableSet(g_prefix + "TP3",          tp3);
-                  GlobalVariableSet(g_prefix + "Strength",     (double)sigStrength);
+                  GlobalVariableSet(g_prefix + "Strength",     (double)finalStrength);
                   GlobalVariableSet(g_prefix + "Strategy",     1.0);
                }
+               g_btMSS.ResetBullish();
             }
          }
       }
-   }
 
-   // Bearish: buy-side swept, MSS confirmed, active bear FVG
-   {
-      double sweptLevel = 0;
-      if(g_btSweep.BuySideSweep(sweptLevel))
+      // SMC Bearish Setup
+      double _atrArm2[1]; double armAtr2 = 0;
+      if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_atrArm2)==1) armAtr2 = _atrArm2[0];
+
+      if(g_btSweep.BuySideSweep(sweptLevel, armAtr2))
       {
          double sweepHigh = g_btSweep.LastSweepWick();
-         double _atrArm2[1]; double armAtr2 = 0;
-         if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_atrArm2)==1) armAtr2 = _atrArm2[0];
-         if(armAtr2 == 0 || (sweepHigh - sweptLevel) >= armAtr2 * 0.3)
-            g_btMSS.ArmBearishMSS(sweepHigh, curBar, lsl);
+         g_btMSS.ArmBearishMSS(sweepHigh, curBar, lsl, armAtr2);
       }
 
-      if(g_btMSS.IsBearMSSConfirmed() && htfBias < 0 &&
-         !HasOpenPosition(g_pos, _Symbol, InpMagicNumber) &&
-         !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
+      if(g_btMSS.IsBearMSSConfirmed() && htfBias < 0)
       {
-         datetime fvgWindow = iTime(_Symbol, EntryTF(), 48);
+         // Re-fetch ATR for FVG gate
+         double atrFVG2 = 0; { double _fa2[1]; if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_fa2)==1) atrFVG2=_fa2[0]; }
+         g_btFVG.Update(false, atrFVG2);  // ensure latest FVGs meet quality gate
+         datetime fvgWindow = g_btMSS.GetBearSweepTime();
          if(g_btFVG.HasActiveFVG(FVG_BEAR, fvgWindow))
          {
             double entry = g_btFVG.NearestEntry(FVG_BEAR, fvgWindow);
@@ -279,15 +314,20 @@ void BT_RunAnalysis()
                double atr = 0; { double _b[1]; if(g_atrHandle != INVALID_HANDLE && CopyBuffer(g_atrHandle,0,1,1,_b)==1) atr=_b[0]; }
                double buf = (atr > 0) ? atr * InpATRMultiplier : 5 * SymbolInfoDouble(_Symbol, SYMBOL_POINT);
                double sl  = sweepHigh2 + buf;
-               double rr  = MathAbs(sl - entry);
-               double tp1 = entry - rr * InpTPMultiplier;
-               double tp2 = entry - 2 * rr;
-               double tp3 = entry - 3 * rr;
+               int sigStrength = 2 + (h4Bias < 0 ? 1 : 0);
 
-               int sigStrength = 2 + (h4Bias < 0 ? 1 : 0); // 2=W1 bias, 3=W1+D1 align
-               g_btMSS.ResetBearish();
-               if(sigStrength >= InpMinStrength)
+                // Candlestick pattern boost on displacement leg
+                CANDLE_PATTERN cpat = g_btCandle.Detect(1);
+                bool strongPat = (cpat == CP_EVENING_STAR || cpat == CP_OB_REJECTION_BEAR || cpat == CP_BEAR_ENGULF || cpat == CP_SHOOTING_STAR);
+                int finalStrength = strongPat ? 3 : 2;
+
+               if(finalStrength >= InpMinStrength)
                {
+                  double rr  = MathAbs(sl - entry);
+                  double tp1 = entry - rr * 1.0;
+                  double tp2 = entry - 2.0 * rr;
+                  double tp3 = entry - InpTPMultiplier * rr;
+
                   g_btSigCounter++;
                   GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
                   GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
@@ -297,67 +337,74 @@ void BT_RunAnalysis()
                   GlobalVariableSet(g_prefix + "TP1",          tp1);
                   GlobalVariableSet(g_prefix + "TP2",          tp2);
                   GlobalVariableSet(g_prefix + "TP3",          tp3);
-                  GlobalVariableSet(g_prefix + "Strength",     (double)sigStrength);
+                  GlobalVariableSet(g_prefix + "Strength",     (double)finalStrength);
                   GlobalVariableSet(g_prefix + "Strategy",     1.0);
                }
+               g_btMSS.ResetBearish();
             }
          }
       }
-   }
 
-   // --- Strategy B: Breaker Block ---
-   {
-      double bbEntry = 0, bbSL = 0;
-
-      if(g_btBB.BullishBreakerTriggered(bbEntry, bbSL) && htfBias > 0 &&
-         !HasOpenPosition(g_pos, _Symbol, InpMagicNumber) &&
-         !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
+      // Breaker Block Setup — skipped if strategy filter is SMC-only
+      if(InpStrategyFilter != "SMC")
       {
-         double rr  = MathAbs(bbEntry - bbSL);
-         double tp1 = bbEntry + rr * InpTPMultiplier;
-         double tp2 = bbEntry + 2 * rr;
-         double tp3 = bbEntry + 3 * rr;
-
-         int sigStrength = 2 + (h4Bias > 0 ? 1 : 0);
-         if(sigStrength >= InpMinStrength)
+         double bbEntry = 0, bbSL = 0;
+         if(g_btBB.BullishBreakerTriggered(bbEntry, bbSL) && htfBias > 0)
          {
-            g_btSigCounter++;
-            GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
-            GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
-            GlobalVariableSet(g_prefix + "Signal_Type",  1.0);
-            GlobalVariableSet(g_prefix + "Entry",        bbEntry);
-            GlobalVariableSet(g_prefix + "SL",           bbSL);
-            GlobalVariableSet(g_prefix + "TP1",          tp1);
-            GlobalVariableSet(g_prefix + "TP2",          tp2);
-            GlobalVariableSet(g_prefix + "TP3",          tp3);
-            GlobalVariableSet(g_prefix + "Strength",     (double)sigStrength);
-            GlobalVariableSet(g_prefix + "Strategy",     2.0);
+            int sigStrength = 2 + (h4Bias > 0 ? 1 : 0);
+            
+            // Candlestick pattern boost on breaker block trigger
+            CANDLE_PATTERN cpat = g_btCandle.Detect(1);
+            bool strongPat = (cpat == CP_MORNING_STAR || cpat == CP_OB_RECLAIM_BULL || cpat == CP_BULL_ENGULF || cpat == CP_HAMMER);
+            int finalStrength = (strongPat && sigStrength == 2) ? 3 : sigStrength;
+
+            if(finalStrength >= InpMinStrength)
+            {
+               double rr  = MathAbs(bbEntry - bbSL);
+               double tp1 = bbEntry + rr * 1.0;
+               double tp2 = bbEntry + 2.0 * rr;
+               double tp3 = bbEntry + InpTPMultiplier * rr;
+
+               g_btSigCounter++;
+               GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
+               GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
+               GlobalVariableSet(g_prefix + "Signal_Type",  1.0);
+               GlobalVariableSet(g_prefix + "Entry",        bbEntry);
+               GlobalVariableSet(g_prefix + "SL",           bbSL);
+               GlobalVariableSet(g_prefix + "TP1",          tp1);
+               GlobalVariableSet(g_prefix + "TP2",          tp2);
+               GlobalVariableSet(g_prefix + "TP3",          tp3);
+               GlobalVariableSet(g_prefix + "Strength",     (double)finalStrength);
+               GlobalVariableSet(g_prefix + "Strategy",     2.0);
+            }
          }
-      }
-
-      if(g_btBB.BearishBreakerTriggered(bbEntry, bbSL) && htfBias < 0 &&
-         !HasOpenPosition(g_pos, _Symbol, InpMagicNumber) &&
-         !HasPendingOrder(g_order, _Symbol, InpMagicNumber))
-      {
-         double rr  = MathAbs(bbSL - bbEntry);
-         double tp1 = bbEntry - rr * InpTPMultiplier;
-         double tp2 = bbEntry - 2 * rr;
-         double tp3 = bbEntry - 3 * rr;
-
-         int sigStrength = 2 + (h4Bias < 0 ? 1 : 0);
-         if(sigStrength >= InpMinStrength)
+         else if(g_btBB.BearishBreakerTriggered(bbEntry, bbSL) && htfBias < 0)
          {
-            g_btSigCounter++;
-            GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
-            GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
-            GlobalVariableSet(g_prefix + "Signal_Type", -1.0);
-            GlobalVariableSet(g_prefix + "Entry",        bbEntry);
-            GlobalVariableSet(g_prefix + "SL",           bbSL);
-            GlobalVariableSet(g_prefix + "TP1",          tp1);
-            GlobalVariableSet(g_prefix + "TP2",          tp2);
-            GlobalVariableSet(g_prefix + "TP3",          tp3);
-            GlobalVariableSet(g_prefix + "Strength",     (double)sigStrength);
-            GlobalVariableSet(g_prefix + "Strategy",     2.0);
+            int sigStrength = 2 + (h4Bias < 0 ? 1 : 0);
+            
+            CANDLE_PATTERN cpat = g_btCandle.Detect(1);
+            bool strongPat = (cpat == CP_EVENING_STAR || cpat == CP_OB_REJECTION_BEAR || cpat == CP_BEAR_ENGULF || cpat == CP_SHOOTING_STAR);
+            int finalStrength = (strongPat && sigStrength == 2) ? 3 : sigStrength;
+
+            if(finalStrength >= InpMinStrength)
+            {
+               double rr  = MathAbs(bbSL - bbEntry);
+               double tp1 = bbEntry - rr * 1.0;
+               double tp2 = bbEntry - 2.0 * rr;
+               double tp3 = bbEntry - InpTPMultiplier * rr;
+
+               g_btSigCounter++;
+               GlobalVariableSet(g_prefix + "Signal_ID",   (double)g_btSigCounter);
+               GlobalVariableSet(g_prefix + "Signal_Time", (double)TimeCurrent());
+               GlobalVariableSet(g_prefix + "Signal_Type", -1.0);
+               GlobalVariableSet(g_prefix + "Entry",        bbEntry);
+               GlobalVariableSet(g_prefix + "SL",           bbSL);
+               GlobalVariableSet(g_prefix + "TP1",          tp1);
+               GlobalVariableSet(g_prefix + "TP2",          tp2);
+               GlobalVariableSet(g_prefix + "TP3",          tp3);
+               GlobalVariableSet(g_prefix + "Strength",     (double)finalStrength);
+               GlobalVariableSet(g_prefix + "Strategy",     2.0);
+            }
          }
       }
    }
@@ -380,7 +427,7 @@ void TryPlaceOrder()
    int spread = (int)SymbolInfoInteger(_Symbol, SYMBOL_SPREAD);
    if(spread > InpMaxSpreadPoints) return;
 
-   if(!InpSyntheticMode && InpTradingMode != "SWING" && !InSession()) return;
+   if(!InpSyntheticMode && !InSession()) return;
 
    if(HasOpenPosition(g_pos, _Symbol, InpMagicNumber) || HasPendingOrder(g_order, _Symbol, InpMagicNumber)) return;
 
@@ -412,7 +459,7 @@ void TryPlaceOrder()
       else
          openPrice = entry;
 
-      success = g_trade.BuyLimit(lots, openPrice, _Symbol, sl, tp1, ORDER_TIME_SPECIFIED, expiration, comment);
+      success = g_trade.BuyLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
    }
    else
    {
@@ -422,7 +469,7 @@ void TryPlaceOrder()
       else
          openPrice = entry;
 
-      success = g_trade.SellLimit(lots, openPrice, _Symbol, sl, tp1, ORDER_TIME_SPECIFIED, expiration, comment);
+      success = g_trade.SellLimit(lots, openPrice, _Symbol, sl, tp3, ORDER_TIME_SPECIFIED, expiration, comment);
    }
 
    double pipSize2 = SymbolInfoDouble(_Symbol, SYMBOL_POINT);
@@ -499,19 +546,29 @@ void ManageOpenPositions()
    bool tp1Reached = isBuy ? (curPrice >= tp1) : (curPrice <= tp1);
    bool tp2Reached = isBuy ? (curPrice >= tp2) : (curPrice <= tp2);
 
+   // Calculate pip size for BE buffer
+   double pipSz = SymbolInfoDouble(_Symbol, SYMBOL_POINT);
+   int    digs  = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
+   if(digs == 3 || digs == 5) pipSz *= 10;
+   double beBuffer = InpBEBufferPips * pipSz;
+
    if(!s_tp1Hit && tp1Reached)
    {
       double closeVol = MathMax(MathFloor(initVol * 0.33 / lotStep) * lotStep, minLot);
       if(closeVol < openVol)
          g_trade.PositionClosePartial(curTicket, closeVol);
-      g_trade.PositionModify(curTicket, entry, tp3); // SL→BE always, TP→TP3
+      // SL → entry + BE buffer (guarantees positive close even if price reverses to entry)
+      double newSL1 = isBuy ? (entry + beBuffer) : (entry - beBuffer);
+      g_trade.PositionModify(curTicket, newSL1, tp3);
    }
    else if(s_tp1Hit && !s_tp2Hit && tp2Reached)
    {
       double closeVol = MathMax(MathFloor(initVol * 0.33 / lotStep) * lotStep, minLot);
       if(closeVol < openVol)
          g_trade.PositionClosePartial(curTicket, closeVol);
-      g_trade.PositionModify(curTicket, tp1, tp3); // trail SL to TP1, locking profit
+      // SL → TP1 + BE buffer (locks in TP1-level profit on remaining position)
+      double newSL2 = isBuy ? (tp1 + beBuffer) : (tp1 - beBuffer);
+      g_trade.PositionModify(curTicket, newSL2, tp3);
    }
 }
 
