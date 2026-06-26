@@ -40,35 +40,35 @@ public:
       m_head   = 0;
    }
 
-   void Update()
+   void Update(int startShift = 1)
    {
-      // 3-bar pivot: bar[2] must be highest/lowest of bar[1], bar[2], bar[3]
+      // 3-bar pivot: bar[startShift + 1] must be highest/lowest of bar[startShift], bar[startShift + 1], bar[startShift + 2]
       // Reliable on H1 — quality gate is applied downstream via MSS/FVG filters
-      double h1 = iHigh(m_symbol, m_tf, 1);
-      double h2 = iHigh(m_symbol, m_tf, 2);
-      double h3 = iHigh(m_symbol, m_tf, 3);
+      double h1 = iHigh(m_symbol, m_tf, startShift);
+      double h2 = iHigh(m_symbol, m_tf, startShift + 1);
+      double h3 = iHigh(m_symbol, m_tf, startShift + 2);
 
-      double l1 = iLow(m_symbol, m_tf, 1);
-      double l2 = iLow(m_symbol, m_tf, 2);
-      double l3 = iLow(m_symbol, m_tf, 3);
+      double l1 = iLow(m_symbol, m_tf, startShift);
+      double l2 = iLow(m_symbol, m_tf, startShift + 1);
+      double l3 = iLow(m_symbol, m_tf, startShift + 2);
 
-      // Swing High: bar[2] is highest of bars 1-3
+      // Swing High: bar[startShift + 1] is highest of bars startShift to startShift + 2
       if(h2 > h1 && h2 > h3)
       {
          SwingPoint sp;
          sp.price  = h2;
-         sp.time   = iTime(m_symbol, m_tf, 2);
+         sp.time   = iTime(m_symbol, m_tf, startShift + 1);
          sp.isHigh = true;
          if(m_count == 0 || m_swings[m_head].price != sp.price)
             ShiftAndInsert(sp);
       }
 
-      // Swing Low: bar[2] is lowest of bars 1-3
+      // Swing Low: bar[startShift + 1] is lowest of bars startShift to startShift + 2
       if(l2 < l1 && l2 < l3)
       {
          SwingPoint sp;
          sp.price  = l2;
-         sp.time   = iTime(m_symbol, m_tf, 2);
+         sp.time   = iTime(m_symbol, m_tf, startShift + 1);
          sp.isHigh = false;
          if(m_count == 0 || m_swings[m_head].price != sp.price)
             ShiftAndInsert(sp);

@@ -1,8 +1,5 @@
-//+------------------------------------------------------------------+
-//| TestLiquiditySweep.mqh                                           |
-//| Unit tests for LiquiditySweep array manipulation and tolerance   |
-//+------------------------------------------------------------------+
-#pragma once
+#ifndef TEST_LIQUIDITY_SWEEP_MQH
+#define TEST_LIQUIDITY_SWEEP_MQH
 
 #include "../core/LiquiditySweep.mqh"
 
@@ -136,3 +133,5 @@ private:
              sweep.GetLevel(9).price == 1.5000;
    }
 };
+
+#endif

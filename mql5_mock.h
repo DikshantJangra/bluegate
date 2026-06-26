@@ -13,6 +13,8 @@ typedef int ENUM_TIMEFRAMES;
 #define SYMBOL_POINT 1
 
 inline double MathAbs(double val) { return std::abs(val); }
+template<typename T> inline T MathMax(T a, T b) { return a > b ? a : b; }
+template<typename T> inline T MathMin(T a, T b) { return a < b ? a : b; }
 
 inline int SymbolInfoInteger(string symbol, int prop) { return 5; }
 inline double SymbolInfoDouble(string symbol, int prop) { return 0.00001; }

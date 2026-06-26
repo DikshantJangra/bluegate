@@ -19,6 +19,9 @@ const int OBJPROP_COLOR = 1;
 const int OBJPROP_FILL = 2;
 const int OBJPROP_BACK = 3;
 const int OBJPROP_WIDTH = 4;
+const int OBJPROP_TIMEFRAMES = 10;
+const int OBJ_ALL_PERIODS = 1;
+const int OBJ_NO_PERIODS = 0;
 const int SYMBOL_POINT = 1;
 
 // MQL5 Math Functions

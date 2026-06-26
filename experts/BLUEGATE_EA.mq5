@@ -16,6 +16,7 @@
 #include "../core/MSS.mqh"
 #include "../core/BreakerBlock.mqh"
 #include "../core/CandleFilter.mqh"
+#include "../core/Dashboard.mqh"
 
 //--- Inputs
 input double InpRiskPercent      = 1.0;    // Risk % per trade
@@ -76,6 +77,19 @@ struct PendingSetup {
 
 PendingSetup g_setup;
 
+struct ActiveSignalState {
+   bool   active;
+   bool   isBuy;
+   double entry;
+   double sl;
+   double tp1;
+   double tp2;
+   string strategy;
+};
+
+CDashboard        g_btDash;
+ActiveSignalState g_btActiveSignal;
+
 //+------------------------------------------------------------------+
 ENUM_TIMEFRAMES EntryTF()
 {
@@ -105,6 +119,7 @@ int OnInit()
       g_btCandle.Init(_Symbol, etf);
       g_atrHandle = iATR(_Symbol, etf, 14);
       g_lastBar = 0;
+      g_btDash.Init();
    }
    else
    {
@@ -116,7 +131,10 @@ int OnInit()
 }
 
 //+------------------------------------------------------------------+
-void OnDeinit(const int reason) {}
+void OnDeinit(const int reason)
+{
+   if(MQLInfoInteger(MQL_TESTER)) g_btDash.Cleanup();
+}
 
 //+------------------------------------------------------------------+
 // Write JSON stats file to MQL5\Files\ at end of backtest
@@ -283,6 +301,14 @@ void BT_RunAnalysis()
                   GlobalVariableSet(g_prefix + "TP3",          tp3);
                   GlobalVariableSet(g_prefix + "Strength",     (double)finalStrength);
                   GlobalVariableSet(g_prefix + "Strategy",     1.0);
+                  g_btActiveSignal.active   = true;
+                  g_btActiveSignal.isBuy    = true;
+                  g_btActiveSignal.entry    = entry;
+                  g_btActiveSignal.sl       = sl;
+                  g_btActiveSignal.tp1      = tp1;
+                  g_btActiveSignal.tp2      = tp2;
+                  g_btActiveSignal.strategy = "SMC";
+                  g_btDash.UpdateSignal(true, true, entry, sl, tp1, tp2, "SMC", false);
                }
                g_btMSS.ResetBullish();
             }
@@ -339,6 +365,14 @@ void BT_RunAnalysis()
                   GlobalVariableSet(g_prefix + "TP3",          tp3);
                   GlobalVariableSet(g_prefix + "Strength",     (double)finalStrength);
                   GlobalVariableSet(g_prefix + "Strategy",     1.0);
+                  g_btActiveSignal.active   = true;
+                  g_btActiveSignal.isBuy    = false;
+                  g_btActiveSignal.entry    = entry;
+                  g_btActiveSignal.sl       = sl;
+                  g_btActiveSignal.tp1      = tp1;
+                  g_btActiveSignal.tp2      = tp2;
+                  g_btActiveSignal.strategy = "SMC";
+                  g_btDash.UpdateSignal(true, false, entry, sl, tp1, tp2, "SMC", false);
                }
                g_btMSS.ResetBearish();
             }
@@ -376,6 +410,14 @@ void BT_RunAnalysis()
                GlobalVariableSet(g_prefix + "TP3",          tp3);
                GlobalVariableSet(g_prefix + "Strength",     (double)finalStrength);
                GlobalVariableSet(g_prefix + "Strategy",     2.0);
+               g_btActiveSignal.active   = true;
+               g_btActiveSignal.isBuy    = true;
+               g_btActiveSignal.entry    = bbEntry;
+               g_btActiveSignal.sl       = bbSL;
+               g_btActiveSignal.tp1      = tp1;
+               g_btActiveSignal.tp2      = tp2;
+               g_btActiveSignal.strategy = "BREAKER";
+               g_btDash.UpdateSignal(true, true, bbEntry, bbSL, tp1, tp2, "BREAKER", false);
             }
          }
          else if(g_btBB.BearishBreakerTriggered(bbEntry, bbSL) && htfBias < 0)
@@ -404,6 +446,14 @@ void BT_RunAnalysis()
                GlobalVariableSet(g_prefix + "TP3",          tp3);
                GlobalVariableSet(g_prefix + "Strength",     (double)finalStrength);
                GlobalVariableSet(g_prefix + "Strategy",     2.0);
+               g_btActiveSignal.active   = true;
+               g_btActiveSignal.isBuy    = false;
+               g_btActiveSignal.entry    = bbEntry;
+               g_btActiveSignal.sl       = bbSL;
+               g_btActiveSignal.tp1      = tp1;
+               g_btActiveSignal.tp2      = tp2;
+               g_btActiveSignal.strategy = "BREAKER";
+               g_btDash.UpdateSignal(true, false, bbEntry, bbSL, tp1, tp2, "BREAKER", false);
             }
          }
       }
@@ -501,7 +551,18 @@ void OnTick()
    }
 
    if(MQLInfoInteger(MQL_TESTER))
+   {
+      if(g_btActiveSignal.active)
+      {
+         double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
+         double ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+         if( g_btActiveSignal.isBuy  && bid <= g_btActiveSignal.sl)
+            { g_btActiveSignal.active = false; g_btDash.UpdateSignal(false, false, 0, 0, 0, 0, "", false); }
+         if(!g_btActiveSignal.isBuy  && ask >= g_btActiveSignal.sl)
+            { g_btActiveSignal.active = false; g_btDash.UpdateSignal(false, false, 0, 0, 0, 0, "", false); }
+      }
       BT_RunAnalysis();
+   }
 
    TryPlaceOrder();
    ManageOpenPositions();
@@ -613,6 +674,14 @@ bool InSession()
 //+------------------------------------------------------------------+
 int ExpirySeconds()
 {
+   if(GlobalVariableCheck(g_prefix + "Mode"))
+   {
+      int mode = (int)GlobalVariableGet(g_prefix + "Mode");
+      if(mode == 1) return InpSwingExpiryHours * 3600;       // SWING
+      if(mode == 2) return InpIntradayExpiryHours * 3600;    // INTRADAY
+      if(mode == 3) return 1 * 3600;                          // SCALP (1 hour expiry)
+   }
+   
    string mode = InpTradingMode;
    if(mode == "SWING")     return InpSwingExpiryHours    * 3600;
    if(mode == "INTRADAY")  return InpIntradayExpiryHours * 3600;

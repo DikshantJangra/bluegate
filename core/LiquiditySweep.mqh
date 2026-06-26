@@ -17,7 +17,7 @@ struct EqualLevel
 
 class CLiquiditySweep
 {
-private:
+protected:
    EqualLevel m_levels[MAX_EQ_LEVELS];
    int        m_count;
    string     m_symbol;
@@ -85,6 +85,14 @@ public:
    }
 
    int GetCount() const { return m_count; }
+   int Count() const { return m_count; }
+   EqualLevel GetLevel(int idx) const
+   {
+      EqualLevel lvl;
+      ZeroMemory(lvl);
+      if(idx >= 0 && idx < m_count) lvl = m_levels[idx];
+      return lvl;
+   }
    bool GetLevel(int idx, EqualLevel &lvl) const
    {
       if(idx >= 0 && idx < m_count)

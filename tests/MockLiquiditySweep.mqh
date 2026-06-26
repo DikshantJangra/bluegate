@@ -1,7 +1,5 @@
-//+------------------------------------------------------------------+
-//| MockLiquiditySweep.mqh                                           |
-//+------------------------------------------------------------------+
-#pragma once
+#ifndef MOCK_LIQUIDITY_SWEEP_MQH
+#define MOCK_LIQUIDITY_SWEEP_MQH
 #include "../core/LiquiditySweep.mqh"
 
 class CMockLiquiditySweep : public CLiquiditySweep
@@ -83,3 +81,5 @@ public:
       m_mockBars = bars;
    }
 };
+
+#endif

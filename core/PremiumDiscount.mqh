@@ -58,7 +58,7 @@ public:
       // Draw Premium Background
       string premName = PremiumObj();
       ObjectCreate(0, premName, OBJ_RECTANGLE, 0, t1, m_rangeHigh, t2, m_equilibrium);
-      ObjectSetInteger(0, premName, OBJPROP_COLOR,     C'255,242,242'); // soft pink/rose
+      ObjectSetInteger(0, premName, OBJPROP_COLOR,     C'60,10,10');
       ObjectSetInteger(0, premName, OBJPROP_FILL,      true);
       ObjectSetInteger(0, premName, OBJPROP_BACK,      true);
       ObjectSetInteger(0, premName, OBJPROP_SELECTABLE,false);
@@ -67,7 +67,7 @@ public:
       // Draw Discount Background
       string discName = DiscountObj();
       ObjectCreate(0, discName, OBJ_RECTANGLE, 0, t1, m_equilibrium, t2, m_rangeLow);
-      ObjectSetInteger(0, discName, OBJPROP_COLOR,     C'242,255,242'); // soft green
+      ObjectSetInteger(0, discName, OBJPROP_COLOR,     C'10,60,10');
       ObjectSetInteger(0, discName, OBJPROP_FILL,      true);
       ObjectSetInteger(0, discName, OBJPROP_BACK,      true);
       ObjectSetInteger(0, discName, OBJPROP_SELECTABLE,false);

@@ -39,7 +39,7 @@ protected:
    {
       if(!m_drawObjects) return;
       string name = ObjName(idx, false);
-      color  clr  = (m_breakers[idx].type == BB_BULL) ? clrDarkGoldenrod : C'180,160,200';
+      color  clr  = (m_breakers[idx].type == BB_BULL) ? 0x003C50 : 0x461E32;
       datetime t2 = m_breakers[idx].time + PeriodSeconds(m_tf) * 30;
       double top  = MathMax(m_breakers[idx].open, m_breakers[idx].close);
       double bot  = MathMin(m_breakers[idx].open, m_breakers[idx].close);
@@ -74,10 +74,27 @@ public:
       return false;
    }
 
+   // Add a zone with dedup-by-candle-time and oldest-out eviction when full.
+   // Without this the registry saturates at MAX_BREAKERS with stale blocks and
+   // never admits a fresh OB, silently freezing the Breaker signal path.
+   void AddBreaker(BreakerZone &bz)
+   {
+      for(int i = 0; i < m_count; i++)
+         if(m_breakers[i].time == bz.time && m_breakers[i].type == bz.type) return; // already tracked
+
+      if(m_count < MAX_BREAKERS)
+         m_breakers[m_count++] = bz;
+      else
+      {
+         for(int i = 0; i < MAX_BREAKERS - 1; i++)
+            m_breakers[i] = m_breakers[i+1];
+         m_breakers[MAX_BREAKERS-1] = bz;
+      }
+   }
+
    // Register a bearish OB candle (potential future bullish breaker)
    void RegisterBearishOB(int barIndex)
    {
-      if(m_count >= MAX_BREAKERS) return;
       BreakerZone bz;
       bz.open    = iOpen(m_symbol,  m_tf, barIndex);
       bz.close   = iClose(m_symbol, m_tf, barIndex);
@@ -87,12 +104,11 @@ public:
       bz.type    = BB_BULL;   // will become bullish breaker if price returns
       bz.triggered = false;
       bz.used      = false;
-      m_breakers[m_count++] = bz;
+      AddBreaker(bz);
    }
 
    void RegisterBullishOB(int barIndex)
    {
-      if(m_count >= MAX_BREAKERS) return;
       BreakerZone bz;
       bz.open    = iOpen(m_symbol,  m_tf, barIndex);
       bz.close   = iClose(m_symbol, m_tf, barIndex);
@@ -102,14 +118,14 @@ public:
       bz.type    = BB_BEAR;  // will become bearish breaker if price returns
       bz.triggered = false;
       bz.used      = false;
-      m_breakers[m_count++] = bz;
+      AddBreaker(bz);
    }
 
-   void Update(bool visible = true)
+   void Update(bool visible = true, int startShift = 1)
    {
-      double high  = iHigh(m_symbol,  m_tf, 1);
-      double low   = iLow(m_symbol,   m_tf, 1);
-      double close = iClose(m_symbol, m_tf, 1);
+      double high  = iHigh(m_symbol,  m_tf, startShift);
+      double low   = iLow(m_symbol,   m_tf, startShift);
+      double close = iClose(m_symbol, m_tf, startShift);
 
       for(int i = 0; i < m_count; i++)
       {

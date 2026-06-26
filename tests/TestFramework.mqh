@@ -1,7 +1,5 @@
-//+------------------------------------------------------------------+
-//| TestFramework.mqh — Minimal Unit Testing Framework for MQL5     |
-//+------------------------------------------------------------------+
-#pragma once
+#ifndef TEST_FRAMEWORK_MQH
+#define TEST_FRAMEWORK_MQH
 
 int g_testsPassed = 0;
 int g_testsFailed = 0;
@@ -54,3 +52,5 @@ void PrintTestResults()
    Print("TEST RESULTS: ", g_testsPassed, " Passed, ", g_testsFailed, " Failed.");
    Print("=========================================");
 }
+
+#endif

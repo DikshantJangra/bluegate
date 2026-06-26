@@ -18,6 +18,10 @@ enum ENUM_OBJECT_PROPERTY_INTEGER { OBJPROP_COLOR, OBJPROP_STYLE, OBJPROP_WIDTH,
 enum ENUM_OBJECT_PROPERTY_DOUBLE { OBJPROP_PRICE };
 
 #define STYLE_DOT 1
+#define STYLE_SOLID 0
+#define OBJPROP_TIMEFRAMES 10
+#define OBJ_ALL_PERIODS 1
+#define OBJ_NO_PERIODS 0
 #define clrDodgerBlue 1
 #define clrOrangeRed 2
 
@@ -68,20 +72,22 @@ bool MockObjectMove(long chart_id, string name, int point_index, datetime time, 
 double iOpen(string symbol, ENUM_TIMEFRAMES tf, int shift) { return 1.0; }
 double iClose(string symbol, ENUM_TIMEFRAMES tf, int shift) { return 1.5; }
 double iHigh(string symbol, ENUM_TIMEFRAMES tf, int shift) {
-    if (shift == 2) return 1.1; // candle[2].high = 1.1
-    if (shift == 1) return 1.6; // candle[1].high = 1.6 (strong bull)
-    if (shift == 0) return 1.4; // candle[0].high = 1.4
+    if (shift == 3) return 1.1; // candle[3].high = 1.1
+    if (shift == 2) return 1.6; // candle[2].high = 1.6 (strong bull)
+    if (shift == 1) return 1.4; // candle[1].high = 1.4
     return 1.2;
 }
 double iLow(string symbol, ENUM_TIMEFRAMES tf, int shift) {
-    if (shift == 2) return 1.0; // candle[2].low = 1.0
-    if (shift == 1) return 0.9; // candle[1].low = 0.9
-    if (shift == 0) return 1.3; // candle[0].low = 1.3 (l0 > h2, 1.3 > 1.1, FVG formed!)
+    if (shift == 3) return 1.0; // candle[3].low = 1.0
+    if (shift == 2) return 0.9; // candle[2].low = 0.9
+    if (shift == 1) return 1.3; // candle[1].low = 1.3 (l1 > h3, 1.3 > 1.1, FVG formed!)
     return 0.9;
 }
 datetime iTime(string symbol, ENUM_TIMEFRAMES tf, int shift) { return 10000; }
 
 double MathAbs(double val) { return std::abs(val); }
+double MathMax(double a, double b) { return a > b ? a : b; }
+double MathMin(double a, double b) { return a < b ? a : b; }
 #define DBL_MAX 1.79769e+308
 
 // Include the target file under test
@@ -120,8 +126,8 @@ void TestDrawRect_WithDrawObjectsTrue() {
     // Name should end with 0 (idx 0)
     assert(mock_last_name == "BG_FVG_0");
 
-    // FVG is bullish so color should be clrDodgerBlue
-    assert(mock_last_color == clrDodgerBlue);
+    // FVG is bullish so color should be 0x3C2800
+    assert(mock_last_color == 0x3C2800);
 
     cout << "PASS: TestDrawRect_WithDrawObjectsTrue" << endl;
 }

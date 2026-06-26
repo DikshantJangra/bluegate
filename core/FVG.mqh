@@ -38,7 +38,7 @@ private:
    {
       if(!m_drawObjects) return;
       string name = ObjName(idx);
-      color  clr  = (m_fvgs[idx].type == FVG_BULL) ? clrLightSteelBlue : clrMistyRose;
+      color  clr  = (m_fvgs[idx].type == FVG_BULL) ? 0x3C2800 : 0x140A3C;
       datetime t2 = m_fvgs[idx].time + PeriodSeconds(m_tf) * 20;
       ObjectCreate(0, name, OBJ_RECTANGLE, 0,
                    m_fvgs[idx].time, m_fvgs[idx].top,
@@ -52,7 +52,7 @@ private:
       ObjectSetInteger(0, name, OBJPROP_TIMEFRAMES, visible ? OBJ_ALL_PERIODS : OBJ_NO_PERIODS);
    }
 
-   void ExtendOrDeleteRect(int idx)
+   void ExtendOrDeleteRect(int idx, int startShift = 1)
    {
       if(!m_drawObjects) return;
       string name = ObjName(idx);
@@ -60,7 +60,7 @@ private:
          ObjectDelete(0, name);
       else
       {
-         datetime t2 = iTime(m_symbol, m_tf, 0) + PeriodSeconds(m_tf) * 20;
+         datetime t2 = iTime(m_symbol, m_tf, MathMax(0, startShift - 1)) + PeriodSeconds(m_tf) * 20;
          ObjectMove(0, name, 1, t2, m_fvgs[idx].bottom);
       }
    }
@@ -81,6 +81,7 @@ public:
    bool IsDrawObjects() { return m_drawObjects; }
 
    int GetCount() const { return m_count; }
+   int Count() const { return m_count; }
    bool GetFVG(int idx, FVGZone &fvg) const
    {
       if(idx >= 0 && idx < m_count)
@@ -108,24 +109,24 @@ public:
       }
    }
 
-   void Update(bool visible = true, double atr = 0)
+   void Update(bool visible = true, double atr = 0, int startShift = 1)
    {
-      // Use bar[2] as displacement (all three bars confirmed: 3, 2, 1)
-      // Bullish FVG: gap between bar[3].high and bar[1].low, bar[2] strong bull
-      // Bearish FVG: gap between bar[3].low  and bar[1].high, bar[2] strong bear
+      // Use bar[startShift + 1] as displacement (all three bars confirmed: startShift + 2, startShift + 1, startShift)
+      // Bullish FVG: gap between bar[startShift + 2].high and bar[startShift].low, bar[startShift + 1] strong bull
+      // Bearish FVG: gap between bar[startShift + 2].low  and bar[startShift].high, bar[startShift + 1] strong bear
 
-      double c2_open  = iOpen(m_symbol,  m_tf, 2);
-      double c2_close = iClose(m_symbol, m_tf, 2);
+      double c2_open  = iOpen(m_symbol,  m_tf, startShift + 1);
+      double c2_close = iClose(m_symbol, m_tf, startShift + 1);
       double c2_body  = MathAbs(c2_close - c2_open);
-      double c2_range = iHigh(m_symbol,  m_tf, 2) - iLow(m_symbol, m_tf, 2);
+      double c2_range = iHigh(m_symbol,  m_tf, startShift + 1) - iLow(m_symbol, m_tf, startShift + 1);
 
       bool strongBull = (c2_close > c2_open && c2_body > c2_range * 0.70 && (atr == 0 || c2_body >= atr * 0.6));
       bool strongBear = (c2_close < c2_open && c2_body > c2_range * 0.70 && (atr == 0 || c2_body >= atr * 0.6));
 
-      double h3 = iHigh(m_symbol, m_tf, 3);
-      double l1 = iLow(m_symbol,  m_tf, 1);
-      double l3 = iLow(m_symbol,  m_tf, 3);
-      double h1 = iHigh(m_symbol, m_tf, 1);
+      double h3 = iHigh(m_symbol, m_tf, startShift + 2);
+      double l1 = iLow(m_symbol,  m_tf, startShift);
+      double l3 = iLow(m_symbol,  m_tf, startShift + 2);
+      double h1 = iHigh(m_symbol, m_tf, startShift);
 
       if(strongBull && l1 > h3)
       {
@@ -133,7 +134,7 @@ public:
          fvg.bottom   = h3;
          fvg.top      = l1;
          fvg.midpoint = (fvg.top + fvg.bottom) / 2.0;
-         fvg.time     = iTime(m_symbol, m_tf, 3);
+         fvg.time     = iTime(m_symbol, m_tf, startShift + 2);
          fvg.type     = FVG_BULL;
          fvg.filled   = false;
          fvg.rectName = m_objCounter++;
@@ -146,7 +147,7 @@ public:
          fvg.top      = l3;
          fvg.bottom   = h1;
          fvg.midpoint = (fvg.top + fvg.bottom) / 2.0;
-         fvg.time     = iTime(m_symbol, m_tf, 3);
+         fvg.time     = iTime(m_symbol, m_tf, startShift + 2);
          fvg.type     = FVG_BEAR;
          fvg.filled   = false;
          fvg.rectName = m_objCounter++;
@@ -154,16 +155,16 @@ public:
       }
 
       // Mark filled if price has traded through midpoint
-      double curPrice = iClose(m_symbol, m_tf, 1);
+      double curPrice = iClose(m_symbol, m_tf, startShift);
       for(int i = 0; i < m_count; i++)
       {
          if(m_fvgs[i].filled) continue;
          if(m_fvgs[i].type == FVG_BULL && curPrice < m_fvgs[i].bottom)
-            { m_fvgs[i].filled = true; ExtendOrDeleteRect(i); }
+            { m_fvgs[i].filled = true; ExtendOrDeleteRect(i, startShift); }
          else if(m_fvgs[i].type == FVG_BEAR && curPrice > m_fvgs[i].top)
-            { m_fvgs[i].filled = true; ExtendOrDeleteRect(i); }
+            { m_fvgs[i].filled = true; ExtendOrDeleteRect(i, startShift); }
          else
-            ExtendOrDeleteRect(i);
+            ExtendOrDeleteRect(i, startShift);
       }
    }
 
